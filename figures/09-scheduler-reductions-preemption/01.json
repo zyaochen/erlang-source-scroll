@@ -1,0 +1,62 @@
+{
+  "type": "evolution_chain",
+  "title": "BEAM 调度器四代演进：从单核协作到每核无锁均衡",
+  "subtitle": "每一次多核扩展都逼出上一代锁设计的硬天花板（OTP R11B–29.2）",
+  "badge": "演进链",
+  "width": 1240,
+  "cols": 4,
+  "steps": [
+    {
+      "era": "R1–R10",
+      "title": "单线程归约调度",
+      "problem": "硬件时钟中断难以对齐安全点，单进程死循环饿死全节点",
+      "breakthrough": "函数调用扣减归约计数，耗尽即在安全点切出",
+      "new_pain": "只能吃满单核，多核服务器吞吐无法随核数扩展",
+      "tone": "slate"
+    },
+    {
+      "era": "R11B (2006)",
+      "title": "SMP 单全局队列",
+      "problem": "需要多 OS 线程并发运行 Erlang 进程释放多核算力",
+      "breakthrough": "引入 M:N 多调度器线程，共享单一全局 Run Queue",
+      "new_pain": "多核高频争抢同一把全局队列锁，8 核以上扩展停滞",
+      "tone": "amber"
+    },
+    {
+      "era": "R13B (2009)",
+      "title": "每核队列与工作窃取",
+      "problem": "全局队列锁争用吞噬并行收益，跨核缓存行抖动严重",
+      "breakthrough": "每调度器独占 Run Queue，配合周期均衡与被动窃取",
+      "new_pain": "迁移仍需同时锁双队列与进程，空闲核扎堆窃取仍冲突",
+      "tone": "blue"
+    },
+    {
+      "era": "R16B–OTP 29.2",
+      "title": "无锁路径与 JIT 抢占",
+      "problem": "长 NIF 致调度器崩塌，容器 cgroup 配额与忙等冲突",
+      "breakthrough": "32-bit 原子状态、无锁迁移路径、Dirty 隔离与 2 指令 FCALLS",
+      "new_pain": "共享 CPU 下仍需按场景调优 +sbwt/+sbt/+IOs 防配额冻结",
+      "tone": "green"
+    }
+  ],
+  "branches": [
+    {
+      "title": "裸机低延迟路线",
+      "detail": "独占物理核时保留 +sbwt medium，按 NUMA 拓扑配 +sbt db 稳住缓存命中",
+      "tone": "teal"
+    },
+    {
+      "title": "容器共享配额路线",
+      "detail": "Linux CFS 限额下关闭忙等（+sbwt none），依赖 cpu_quota 与 +S 显式对齐",
+      "tone": "purple"
+    }
+  ],
+  "sticky_notes": [
+    {
+      "title": "演进主线",
+      "text": "OTP 29.2 普通调度器上限 1024 线程，单时间片 4000 归约，每 800 万归约触发一次全局均衡。",
+      "tone": "amber"
+    }
+  ],
+  "note": "来源：OTP 29.2 erl_process.h / erl_process.c / ProcessManagementOptimizations.md"
+}

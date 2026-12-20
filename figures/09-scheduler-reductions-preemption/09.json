@@ -1,0 +1,94 @@
+{
+  "type": "log_tape",
+  "title": "四核失衡与重平衡两帧对照：高优挤占压缩低优配额",
+  "subtitle": "S0 被 high 进程吃掉 75% 归约后 avail 跌至 25，check_balance 压低其迁移上限至 4 并配对迁出",
+  "badge": "失衡算例",
+  "width": 1200,
+  "panels": [
+    {
+      "label": "(a) 均衡前：sum_max_len=52、sum_avail=325 -> avg_max_len=16（S0 仅剩 25% 可用度）",
+      "replicas": [
+        {
+          "label": "S0 (high=75%)",
+          "role": "len=24 / lim=4 (+20)",
+          "icon": "crash",
+          "tone": "red",
+          "commit_idx": 1,
+          "entries": [
+            {"idx": 1, "term": 1, "cmd": "avail=25", "state": "conflict"},
+            {"idx": 2, "term": 1, "cmd": "EMIG -> S2", "state": "conflict"},
+            {"idx": 3, "term": 1, "cmd": "超限 20 进程", "state": "conflict"}
+          ]
+        },
+        {
+          "label": "S1 (normal)",
+          "role": "len=20 / lim=16 (+4)",
+          "icon": "server",
+          "tone": "amber",
+          "commit_idx": 2,
+          "entries": [
+            {"idx": 1, "term": 1, "cmd": "avail=100", "state": "committed"},
+            {"idx": 2, "term": 1, "cmd": "EMIG -> S3", "state": "pending"},
+            {"idx": 3, "term": 1, "cmd": "超限 4 进程", "state": "pending"}
+          ]
+        },
+        {
+          "label": "S2 / S3 (轻载)",
+          "role": "len=4 / lim=16 (-12)",
+          "icon": "server",
+          "tone": "green",
+          "commit_idx": 2,
+          "entries": [
+            {"idx": 1, "term": 1, "cmd": "avail=100", "state": "committed"},
+            {"idx": 2, "term": 1, "cmd": "IMMIG <- S0/S1", "state": "committed"},
+            {"idx": 3, "term": 1, "cmd": "空余 12 槽", "state": "committed"}
+          ]
+        }
+      ],
+      "callout": "qsort 按 len_diff 升序配对：最大正差 S0 (+20) 配最小负差 S2 (-12)，次大 S1 (+4) 配 S3 (-12)"
+    },
+    {
+      "label": "(b) 16 核 400 进程示意场景：均衡前后 S0 尾延迟由 31.50 ms 回落至 2.50 ms",
+      "replicas": [
+        {
+          "label": "均衡前 S0",
+          "role": "high=80% / len=64",
+          "icon": "crash",
+          "tone": "red",
+          "commit_idx": 1,
+          "entries": [
+            {"idx": 1, "term": 2, "cmd": "avail=20", "state": "conflict"},
+            {"idx": 2, "term": 2, "cmd": "2k-red 31.50ms", "state": "conflict"},
+            {"idx": 3, "term": 2, "cmd": "4k-red 63.00ms", "state": "conflict"}
+          ]
+        },
+        {
+          "label": "均衡后 S0/S1",
+          "role": "cap=6 (avg=28)",
+          "icon": "bolt",
+          "tone": "blue",
+          "commit_idx": 2,
+          "entries": [
+            {"idx": 1, "term": 2, "cmd": "lim=6 (diff+58)", "state": "committed"},
+            {"idx": 2, "term": 2, "cmd": "尾延迟 2.50ms", "state": "committed"},
+            {"idx": 3, "term": 2, "cmd": "EMIG 58 进程", "state": "committed"}
+          ]
+        },
+        {
+          "label": "均衡后 S2..S15",
+          "role": "len=28 (avail=100)",
+          "icon": "crown",
+          "tone": "green",
+          "commit_idx": 3,
+          "entries": [
+            {"idx": 1, "term": 2, "cmd": "lim=28", "state": "committed"},
+            {"idx": 2, "term": 2, "cmd": "尾延迟 2.70ms", "state": "committed"},
+            {"idx": 3, "term": 2, "cmd": "接近基线 2.40ms", "state": "committed"}
+          ]
+        }
+      ],
+      "callout": "高优进程不撤除时，S0 在下次 check_balance（400 ms @ 50 ns/red）前仍会承受 13.12x 尾延迟尖刺"
+    }
+  ],
+  "note": "来源：OTP 29.2 erl_process.c:5038-5289 整数算术复现与 calc/09.py 输出"
+}

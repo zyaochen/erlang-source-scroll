@@ -1,0 +1,31 @@
+{
+  "type": "spacetime",
+  "title": "4000 归约抢占时序：两指令递减触发寄存器换出入队",
+  "subtitle": "BeamAsm 将 FCALLS 锁在硬件寄存器（x86 r14d / ARM64 w22），归零即走安全点切回 erts_schedule",
+  "badge": "抢占时序",
+  "width": 1160,
+  "lane_height": 96,
+  "nodes": [
+    {"id": "sched", "label": "erts_schedule()", "role": "C 调度主循环", "tone": "blue", "icon": "crown"},
+    {"id": "jit", "label": "BeamAsm JIT", "role": "FCALLS = r14d / w22", "tone": "green", "icon": "bolt"},
+    {"id": "pa", "label": "Process A", "role": "4000 归约满片", "tone": "amber", "icon": "server"},
+    {"id": "pb", "label": "Process B", "role": "队头待执行", "tone": "teal", "icon": "clock"}
+  ],
+  "events": [
+    {"node": "jit", "t": 3.5, "kind": "commit", "label": "dec FCALLS / jle (x4000)", "pos": "above", "tone": "green"},
+    {"node": "jit", "t": 5.2, "kind": "dot", "label": "FCALLS <= 0 触发", "tone": "red"},
+    {"node": "sched", "t": 6.8, "kind": "dot", "label": "扣减 virtual_reds 计费", "tone": "blue"}
+  ],
+  "messages": [
+    {"from": "sched", "to": "jit", "t1": 0.7, "t2": 1.8, "label": "p->fcalls = 4000; def_arg_reg[5] = 4000", "mono": true, "tone": "blue"},
+    {"from": "jit", "to": "pa", "t1": 1.9, "t2": 2.4, "label": "载入 X 寄存器进入函数", "tone": "green"},
+    {"from": "pa", "to": "jit", "t1": 4.9, "t2": 5.6, "label": "i_test_yield / dispatch_return", "mono": true, "tone": "amber"},
+    {"from": "jit", "to": "sched", "t1": 5.8, "t2": 6.7, "label": "copy_out_registers + reds_used", "mono": true, "tone": "red"},
+    {"from": "sched", "to": "pa", "t1": 7.1, "t2": 8.0, "label": "schedule_out_process 回队尾", "tone": "amber", "dashed": true},
+    {"from": "sched", "to": "pb", "t1": 8.3, "t2": 9.4, "label": "dequeue_process 派发 B (4000 reds)", "mono": true, "tone": "teal"}
+  ],
+  "callouts": [
+    {"node": "pa", "t": 7.6, "text": "早让出（如不足 400 归约）仍按 MIN=400 归约计调度成本；50 ns/red 时满片约 200 us，1 us 切换开销仅 0.50%。", "side": "bottom", "tone": "green"}
+  ],
+  "note": "来源：OTP 29.2 jit/x86/instr_common.cpp:3217、process_main.cpp:191、erl_process.c:9678 与 calc/09.py"
+}

@@ -1,0 +1,79 @@
+{
+  "type": "log_tape",
+  "title": "每核运行队列四级槽位：低优进程与普通队列共享轮转",
+  "subtitle": "max/high 严格抢占低级队列；low 复用 normal 槽位并带 RESCHEDULE_LOW=8 计数器",
+  "badge": "队列剖面",
+  "width": 1160,
+  "panels": [
+    {
+      "label": "(a) 入队后：ErtsRunQueue.procs.prio[3] 三条物理链表承载四级进程优先级",
+      "replicas": [
+        {
+          "label": "prio[0] max",
+          "role": "内部保留 (bit 0)",
+          "icon": "crown",
+          "tone": "red",
+          "commit_idx": 1,
+          "entries": [
+            {"idx": 1, "term": 0, "cmd": "sys_proc (c=1)", "state": "committed"}
+          ]
+        },
+        {
+          "label": "prio[1] high",
+          "role": "严格抢占 (bit 1)",
+          "icon": "bolt",
+          "tone": "amber",
+          "commit_idx": 2,
+          "entries": [
+            {"idx": 1, "term": 1, "cmd": "hi_1 (c=1)", "state": "committed"},
+            {"idx": 2, "term": 1, "cmd": "hi_2 (c=1)", "state": "committed"}
+          ]
+        },
+        {
+          "label": "prio[2] norm+low",
+          "role": "共用链表 (bit 2/3)",
+          "icon": "server",
+          "tone": "blue",
+          "commit_idx": 1,
+          "entries": [
+            {"idx": 1, "term": 3, "cmd": "low_A (c=8)", "state": "conflict"},
+            {"idx": 2, "term": 2, "cmd": "norm_1 (c=1)", "state": "committed"},
+            {"idx": 3, "term": 2, "cmd": "norm_2 (c=1)", "state": "committed"}
+          ]
+        }
+      ],
+      "callout": "qbit = qmask & -qmask 先抽最低位：只要 max 或 high 非空，normal/low 绝无机会出队"
+    },
+    {
+      "label": "(b) check_requeue_process：low_A 到队头减 1 后仍 >0 且非唯一节点，立即转入队尾",
+      "replicas": [
+        {
+          "label": "prio[2] 轮转 1 次",
+          "role": "norm_1 获执行权",
+          "icon": "server",
+          "tone": "green",
+          "commit_idx": 2,
+          "entries": [
+            {"idx": 1, "term": 2, "cmd": "norm_1 (run)", "state": "committed"},
+            {"idx": 2, "term": 2, "cmd": "norm_2 (c=1)", "state": "committed"},
+            {"idx": 3, "term": 3, "cmd": "low_A (c=7)", "state": "pending"}
+          ]
+        },
+        {
+          "label": "prio[2] 第 8 轮",
+          "role": "c 归 0 放行 low_A",
+          "icon": "clock",
+          "tone": "teal",
+          "commit_idx": 1,
+          "entries": [
+            {"idx": 1, "term": 3, "cmd": "low_A (c=0 run)", "state": "committed"},
+            {"idx": 2, "term": 2, "cmd": "norm_1 (c=1)", "state": "committed"},
+            {"idx": 3, "term": 2, "cmd": "norm_2 (c=1)", "state": "committed"}
+          ]
+        }
+      ],
+      "callout": "1 个 normal 与 1 个 low 混跑时，单进程时间片占比严格为 88.89% 对 11.11%（8.00x）；仅剩 low 自己时直接执行"
+    }
+  ],
+  "note": "来源：OTP 29.2 erl_process.c:3954-4054 与 calc/09.py 模拟结果"
+}

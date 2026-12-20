@@ -1,0 +1,31 @@
+{
+  "type": "state_machine",
+  "title": "进程原子状态流转：延迟剔除与代理槽消除双锁争用",
+  "subtitle": "32-bit 原子字段 p->state 替代旧版多字段 status 锁，挂起进程留在队列直到出队丢弃",
+  "badge": "状态机",
+  "width": 1160,
+  "row_height": 174,
+  "states": [
+    {"id": "wait", "label": "WAITING", "sub": "无 ACTIVE 位，休眠待信号", "row": 0, "col": 0, "tone": "slate", "icon": "zzz"},
+    {"id": "runq", "label": "IN_RUNQ", "sub": "ACTIVE + IN_RUNQ 已入队", "row": 0, "col": 1, "tone": "blue", "icon": "clock"},
+    {"id": "run", "label": "RUNNING", "sub": "BeamAsm 扣减 4000 归约", "row": 0, "col": 2, "tone": "green", "icon": "bolt"},
+    {"id": "susp", "label": "SUSPENDED", "sub": "仅置位不摘链，出队时跳过", "row": 1, "col": 1, "tone": "amber", "icon": "server"},
+    {"id": "exit", "label": "EXITING / FREE", "sub": "始终 ACTIVE 直到引用归零", "row": 1, "col": 2, "tone": "red", "icon": "crash"}
+  ],
+  "transitions": [
+    {"from": "wait", "to": "runq", "label": "收信号 / 定时器到期", "tone": "blue", "curve": -22},
+    {"from": "runq", "to": "run", "label": "CAS 置 RUNNING", "tone": "green", "curve": -22},
+    {"from": "run", "to": "runq", "label": "归约耗尽回队尾", "tone": "blue", "curve": 28},
+    {"from": "run", "to": "wait", "label": "receive 阻塞无消息", "tone": "slate", "curve": -54},
+    {"from": "runq", "to": "susp", "label": "sys:suspend 置位", "tone": "amber", "curve": 24},
+    {"from": "susp", "to": "runq", "label": "resume 或出队丢弃", "tone": "teal", "curve": -24},
+    {"from": "run", "to": "exit", "label": "异常或退出信号", "tone": "red", "curve": 20}
+  ],
+  "guards_title": "并发不变量（erl_process.h / ProcessManagementOptimizations.md）",
+  "guards": [
+    "延迟剔除：挂起进程不锁队列摘链，出队 CAS 见 SUSPENDED 直接跳过，删掉双向链表前驱指针",
+    "代理槽 proxy_p：进程跨优先级变更或已入队再升级时，用轻量代理入高优队列，运行后立即释放",
+    "系统任务优先：ACTIVE_SYS 不受 SUSPENDED 压制，保证热升级 check_process_code 与信号处理不死锁"
+  ],
+  "note": "来源：OTP 29.2 erts/emulator/beam/erl_process.h (ERTS_PSFLG_*) 与 erl_process.c:10068-10175"
+}

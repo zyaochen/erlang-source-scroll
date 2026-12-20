@@ -1,0 +1,30 @@
+{
+  "type": "spacetime",
+  "title": "调度器休眠与唤醒时序：万轮自旋遇配额冻结与看门狗",
+  "subtitle": "空队列先经 +sbwt 自旋再入内核休眠；唤醒依赖活跃核跨越 +swt 阈值或 +sfwi 看门狗",
+  "badge": "休眠与唤醒",
+  "width": 1180,
+  "lane_height": 96,
+  "nodes": [
+    {"id": "s0", "label": "活跃核 S0", "role": "执行进程与累计唤醒值", "tone": "blue", "icon": "bolt"},
+    {"id": "s1", "label": "空闲核 S1", "role": "scheduler_wait() 路径", "tone": "amber", "icon": "zzz"},
+    {"id": "os", "label": "OS / Linux CFS", "role": "100ms 配额与 futex", "tone": "red", "icon": "clock"},
+    {"id": "wd", "label": "runq_supervisor", "role": "+sfwi 强制唤醒线程", "tone": "green", "icon": "crown"}
+  ],
+  "events": [
+    {"node": "s1", "t": 1.6, "t2": 4.2, "kind": "gc_pause", "label": "sched_spin_wait 10,000 轮", "pos": "above", "tone": "amber"},
+    {"node": "os", "t": 3.2, "t2": 4.8, "kind": "gc_pause", "label": "CFS 配额耗尽冻结", "pos": "above", "tone": "red"},
+    {"node": "s0", "t": 5.8, "kind": "dot", "label": "wakeup_other > 40,000", "tone": "blue"}
+  ],
+  "messages": [
+    {"from": "s1", "to": "s0", "t1": 0.6, "t2": 1.4, "label": "try_steal_task 失败", "tone": "slate", "dashed": true},
+    {"from": "s1", "to": "os", "t1": 2.4, "t2": 3.1, "label": "每 100 轮调 erts_thr_yield", "mono": true, "tone": "amber"},
+    {"from": "s1", "to": "os", "t1": 4.3, "t2": 5.1, "label": "erts_tse_twait / check_io 休眠", "mono": true, "tone": "slate"},
+    {"from": "s0", "to": "s1", "t1": 6.1, "t2": 7.2, "label": "wake_scheduler_on_empty_runq", "mono": true, "tone": "blue"},
+    {"from": "wd", "to": "s1", "t1": 7.9, "t2": 9.1, "label": "+sfwi 500ms 兜底强醒非空队列", "tone": "green", "dashed": true}
+  ],
+  "callouts": [
+    {"node": "os", "t": 6.5, "text": "StressGrid 实测默认忙等占调度器 56% 时间（emulator 仅 12%）；容器下应配 +sbwt none 避免 CFS 冻结。", "side": "bottom", "tone": "red"}
+  ],
+  "note": "来源：OTP 29.2 erl_process.c:3065-3608 & 5564-5790、StressGrid (2019) 与 calc/09.py"
+}

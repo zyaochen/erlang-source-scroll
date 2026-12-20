@@ -1,0 +1,39 @@
+{
+  "type": "quorum_ring",
+  "mode": "quorum",
+  "title": "负载均衡与工作窃取双轨：无锁路径配对加按半窃取兜底",
+  "subtitle": "每 800 万归约由 check_balance 计算无锁迁移路径；任一队列变空即按非活跃优先触发窃取",
+  "badge": "均衡拓扑",
+  "width": 1180,
+  "body_height": 470,
+  "nodes": [
+    {"id": "s0", "label": "Sched 0", "tag": "重负载 len=24", "angle": -90, "tone": "red", "icon": "bolt"},
+    {"id": "s1", "label": "Sched 1", "tag": "偏重 len=20", "angle": -18, "tone": "amber", "icon": "server"},
+    {"id": "s2", "label": "Sched 2", "tag": "轻负载 len=4", "angle": 54, "tone": "green", "icon": "server"},
+    {"id": "s3", "label": "Sched 3", "tag": "轻负载 len=4", "angle": 126, "tone": "green", "icon": "server"},
+    {"id": "s4", "label": "Sched 4", "tag": "INACTIVE 待窃", "angle": 198, "tone": "slate", "icon": "zzz"}
+  ],
+  "groups": [
+    {"label": "迁出组 EMIGRATE (diff > 0)", "members": ["s0", "s1"], "tone": "red"},
+    {"label": "迁入组 IMMIGRATE (diff < 0)", "members": ["s2", "s3"], "tone": "green"}
+  ],
+  "edges": [
+    {"from": "s0", "to": "s2", "label": "无锁迁出 S0->S2 (lim 4/16)", "tone": "blue", "curve": 18},
+    {"from": "s1", "to": "s3", "label": "主动迁入 S1->S3 (lim 16/16)", "tone": "teal", "curve": -18},
+    {"from": "s4", "to": "s2", "label": "队列空优先窃非活跃核", "tone": "purple", "dashed": true, "curve": 22},
+    {"from": "s0", "to": "s3", "label": "被动窃取 min((len+1)/2, 100)", "tone": "amber", "dashed": true, "curve": -22}
+  ],
+  "side_notes": [
+    {
+      "title": "无锁发布与安全回收",
+      "text": "check_balance 将迁移路径写入新块并原子替换 erts_migration_paths，旧块由 Thread Progress 延迟复用，零全局读锁。",
+      "tone": "blue"
+    },
+    {
+      "title": "窃取防冲突",
+      "text": "try_steal_task 对目标队列用 trylock，遇 EBUSY 先跳过入 contended_runqueues，扫完空闲核后再重试，单次最多窃 100 个进程。",
+      "tone": "amber"
+    }
+  ],
+  "note": "来源：OTP 29.2 erl_process.c:4530-4710 & 4894-5470、ThreadProgress.md 与 calc/09.py"
+}

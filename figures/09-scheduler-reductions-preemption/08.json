@@ -1,0 +1,23 @@
+{
+  "type": "decision_tree",
+  "title": "生产调度参数选型树：先判宿主独占再定忙等与绑核",
+  "subtitle": "按宿主机隔离度、Linux CFS 配额与负载形态逐层收敛，避开容器绑核与忙等雷区",
+  "badge": "参数选型",
+  "width": 1220,
+  "nodes": [
+    {"id": "q1", "kind": "question", "label": "是否运行在容器 / 共享 CPU / Linux CFS 限额环境？"},
+    {"id": "o_cfs", "kind": "recommend", "label": "关闭三类忙等 + 保持不绑核", "detail": "+sbwt none +sbwtdcpu none +sbwtdio none +sbt u，核对 cpu_quota 与 +S 对齐", "tone": "green"},
+    {"id": "q2", "kind": "question", "label": "独占裸机是否需要极低尾延迟且负载跨核不均？"},
+    {"id": "o_bm_lat", "kind": "recommend", "label": "裸机低延迟：绑核 + 展开负载均衡", "detail": "+sbt db (tnnps) +sbwt medium +scl false（或非对称任务用 +sub true）", "tone": "blue"},
+    {"id": "o_bm_def", "kind": "recommend", "label": "裸机默认均衡：保持默认配置观测", "detail": "+sbwt medium +swt medium +scl true +sbt u，先用 scheduler:utilization/1 基线采样", "tone": "teal"},
+    {"id": "warn_bind", "kind": "antipattern", "label": "反模式：容器内照搬裸机 +sbt db 与默认忙等", "detail": "跨宿主机抢占与 CFS 限流会放大 Run Queue 堆积与长尾毛刺", "tone": "red"}
+  ],
+  "edges": [
+    {"from": "q1", "to": "o_cfs", "label": "是（容器 / 共享核）", "tone": "green"},
+    {"from": "q1", "to": "q2", "label": "否（独占物理核）", "tone": "blue"},
+    {"from": "q2", "to": "o_bm_lat", "label": "是（NUMA / 突发延迟敏感）", "tone": "blue"},
+    {"from": "q2", "to": "o_bm_def", "label": "否（常规吞吐负载）", "tone": "teal"},
+    {"from": "o_cfs", "to": "warn_bind", "label": "常见踩坑", "tone": "red"}
+  ],
+  "note": "来源：OTP 29.2 erl_init.c、RabbitMQ Runtime Tuning、EMQX PR #15539 与 OTP Issue #8450"
+}

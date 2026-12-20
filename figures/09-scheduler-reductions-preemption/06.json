@@ -1,0 +1,73 @@
+{
+  "type": "matrix_diff",
+  "title": "四级优先级与三种均衡策略对照：吞吐与尾延迟的取舍",
+  "subtitle": "优先级决定同一调度器内的抢占秩序，均衡策略决定跨调度器的并发与节能倾向",
+  "badge": "策略对照",
+  "width": 1220,
+  "name_col_width": 190,
+  "name_col_title": "机制 / 策略",
+  "columns": ["触发条件与队列", "调度占比 / 配额", "典型风险", "适用场景"],
+  "rows": [
+    {
+      "name": "max / high 优先级",
+      "subtitle": "prio[0] / prio[1]",
+      "badge": "严格抢占",
+      "tone": "red",
+      "cells": [
+        "位图最低位优先出队，独立链表",
+        "非空即占 100%，无优先级继承",
+        "挤占 normal 致 avail 归 0 触发撤离",
+        "max 仅 ERTS 内部；high 仅极短心跳"
+      ]
+    },
+    {
+      "name": "normal / low 优先级",
+      "subtitle": "共用 prio[2]",
+      "badge": "8:1 轮转",
+      "tone": "blue",
+      "cells": [
+        "low 入队置 schedule_count=8",
+        "混跑单进程占比 88.89% 对 11.11%",
+        "仅剩双 low 进程时仍有轮转开销",
+        "绝大多数业务用 normal，批处理用 low"
+      ]
+    },
+    {
+      "name": "负载压缩 (+scl true)",
+      "subtitle": "OTP 29.2 默认",
+      "badge": "默认节能",
+      "tone": "green",
+      "cells": [
+        "半满核数不足时按 800 万归约收拢",
+        "叠加 90% 滞回防抖，多余核设 INACTIVE",
+        "遇长 NIF 不产归约时放大崩塌风险",
+        "中高波动流量，兼顾缓存局部性与能耗"
+      ]
+    },
+    {
+      "name": "均匀打散 (+scl false)",
+      "subtitle": "全核常活",
+      "badge": "低排队抖动",
+      "tone": "amber",
+      "cells": [
+        "所有在线调度器保持 active 参与均衡",
+        "按各核 max_len 与 avail 算迁移上限",
+        "低负载下唤醒多核、功耗与跨核同步升高",
+        "对突发低延迟敏感且独占 CPU 的集群"
+      ]
+    },
+    {
+      "name": "利用率均衡 (+sub true)",
+      "subtitle": "短窗 1s / 长窗 10s",
+      "badge": "非对称负载",
+      "tone": "purple",
+      "cells": [
+        "非全满时以 ppm 利用率替代队列长度",
+        "忽略 5000 ppm (0.5%) 以内微小差异",
+        "读取单调时钟略增开销，自动关 +scl",
+        "进程计算耗时差异悬殊、短队列仍满载"
+      ]
+    }
+  ],
+  "note": "来源：OTP 29.2 erl_process.c:883-887 & 5068-5240、erl_init.c:803 与 calc/09.py"
+}
