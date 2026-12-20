@@ -1,0 +1,85 @@
+{
+  "type": "matrix_diff",
+  "title": "六种外部扩展方案在延迟、拷贝与故障隔离上的硬权衡",
+  "subtitle": "从进程内亚微秒调用到跨 OS 进程强隔离，性能收益与爆炸半径严格反向耦合",
+  "badge": "选型矩阵",
+  "width": 1280,
+  "name_col_width": 185,
+  "name_col_title": "扩展方案",
+  "columns": ["调用与拷贝成本", "抢占与阻塞影响", "崩溃隔离半径", "开发门槛与典型场景"],
+  "rows": [
+    {
+      "name": "Normal NIF (C)",
+      "subtitle": "普通调度器内联",
+      "badge": "极速高危",
+      "tone": "red",
+      "cells": [
+        "~0.08 us，零拷贝读 Refc Binary",
+        "不可抢占；>1 ms 摧毁全节点尾延迟",
+        "零隔离；段错误/死锁直接带崩 VM",
+        "仅限 <1 ms 热点算法（如哈希/位运算）"
+      ]
+    },
+    {
+      "name": "Yielding NIF",
+      "subtitle": "consume_timeslice + schedule_nif",
+      "badge": "平滑协作",
+      "tone": "blue",
+      "cells": [
+        "零拷贝，250 us 切片开销仅 0.59%",
+        "每 4000 归约自动让出，守住软实时",
+        "零隔离；状态须拆成可恢复游标",
+        "可控源码的长 CPU 解析（如 jiffy JSON）"
+      ]
+    },
+    {
+      "name": "Dirty NIF",
+      "subtitle": "Dirty CPU / Dirty I/O 池",
+      "badge": "池隔离",
+      "tone": "amber",
+      "cells": [
+        "~3.50 us 双向移交，零拷贝共享堆",
+        "不阻塞普通核；但耗尽 Dirty 池会饿死文件 I/O",
+        "零隔离；不可中断，超时易与关闭竞态",
+        "第三方同步重计算或受控阻塞磁盘/加密"
+      ]
+    },
+    {
+      "name": "Rustler NIF",
+      "subtitle": "Rust 编译期内存安全",
+      "badge": "安全首选",
+      "tone": "green",
+      "cells": [
+        "同 Normal/Dirty NIF；安全封装 Term",
+        "仍须遵守 <1 ms 或标 DirtyCpu/DirtyIo",
+        "消除越界与 panic 跨 FFI；unsafe 仍可崩",
+        "新写高性能原生模块（如 Discord SortedSet）"
+      ]
+    },
+    {
+      "name": "Linked-in Driver",
+      "subtitle": "erl_driver 端口驱动",
+      "badge": "历史重器",
+      "tone": "slate",
+      "cells": [
+        "1.20–52.4 us (64 B–1 MiB)，支持 ErlIOVec",
+        "按 4000 归约调度，带 8/4 KiB 背压",
+        "零隔离；驱动锁争用或崩溃拖垮 VM",
+        "遗留事件驱动 I/O；新项目多被 NIF+select 取代"
+      ]
+    },
+    {
+      "name": "External Port / C Node",
+      "subtitle": "独立 OS 进程 / 分布网",
+      "badge": "强故障域",
+      "tone": "purple",
+      "cells": [
+        "Port 12–268 us；C Node 35–649 us (至 1 MiB)",
+        "完全独立 OS 调度，绝不阻塞 BEAM 核",
+        "OS 进程级隔离，崩溃转 Exit 信号由监督树重启",
+        "不可信 C/C++ 库、FFmpeg、独立机器学习服务"
+      ]
+    }
+  ],
+  "note": "来源：OTP 29.2 erl_nif.html / c_port.html / cnode.html、Rustler、Discord (2019)、jiffy 与 calc/10.py"
+}

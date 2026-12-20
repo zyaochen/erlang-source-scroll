@@ -1,0 +1,71 @@
+{
+  "type": "log_tape",
+  "title": "NIF Resource 依托 Magic Binary 计数并在 Aux 延迟析构",
+  "subtitle": "堆上仅存 MagicRef 与 MSO 节点；释放时由 Aux Work 跑 dtor，非调度线程触发会集中落到 1 号核",
+  "badge": "内存与引用",
+  "width": 1300,
+  "panels": [
+    {
+      "label": "阶段 A：分配与交回 Erlang（alloc -> make_resource -> release_resource）",
+      "replicas": [
+        {
+          "label": "进程堆 / MSO",
+          "role": "每进程独立堆",
+          "icon": "server",
+          "tone": "blue",
+          "commit_idx": 2,
+          "entries": [
+            { "idx": 0, "cmd": "MagicRef 句柄", "state": "committed" },
+            { "idx": 1, "cmd": "MSO -> Binary*", "state": "committed" },
+            { "idx": 2, "cmd": "resource_binary", "state": "normal" }
+          ]
+        },
+        {
+          "label": "Magic Binary",
+          "role": "binary_alloc 堆外",
+          "icon": "crown",
+          "tone": "teal",
+          "commit_idx": 3,
+          "entries": [
+            { "idx": 0, "cmd": "refc: 1->2->1", "state": "committed" },
+            { "idx": 1, "cmd": "NIF_RES_DTOR", "state": "committed" },
+            { "idx": 2, "cmd": "resource->data", "state": "committed" },
+            { "idx": 3, "cmd": "对齐 Monitors", "state": "normal" }
+          ]
+        }
+      ],
+      "callout": "忘记 enif_release_resource 会使 refc 永不为 0，导致原生对象与 ResourceType 永久泄漏"
+    },
+    {
+      "label": "阶段 B：引用归零后的两步延迟析构（GC 现场不直接跑用户 dtor）",
+      "replicas": [
+        {
+          "label": "归零触发点",
+          "role": "Normal/Dirty/外线程",
+          "icon": "bolt",
+          "tone": "amber",
+          "commit_idx": 1,
+          "entries": [
+            { "idx": 0, "cmd": "dtor_prologue", "state": "committed" },
+            { "idx": 1, "cmd": "无 id 落 1 号核", "state": "conflict" }
+          ]
+        },
+        {
+          "label": "普通核 Aux Work",
+          "role": "run_resource_dtor",
+          "icon": "clock",
+          "tone": "red",
+          "commit_idx": 3,
+          "entries": [
+            { "idx": 0, "cmd": "拆 monitors 树", "state": "normal" },
+            { "idx": 1, "cmd": "跑 type->dtor", "state": "conflict" },
+            { "idx": 2, "cmd": "type->refc 归零", "state": "committed" },
+            { "idx": 3, "cmd": "释放 Binary 块", "state": "committed" }
+          ]
+        }
+      ],
+      "callout": "dtor 运行在普通调度器 Aux Work 上且不可让出，重析构或持锁等待会直接卡死 1 号调度器"
+    }
+  ],
+  "note": "来源：OTP 29.2 erl_nif.c:2957-3030 & 3121-3223"
+}

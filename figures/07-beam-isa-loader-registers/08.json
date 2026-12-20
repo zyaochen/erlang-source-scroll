@@ -1,0 +1,29 @@
+{
+  "type": "decision_tree",
+  "title": "模块加载异常排查与裁剪选型树：先判版本再验锁与块",
+  "subtitle": "面对 badfile、加载挂死或发布包瘦身，按字节码门槛、校验错误与 Chunk 依赖逐层定位",
+  "badge": "诊断选型树",
+  "width": 1240,
+  "nodes": [
+    {"id": "root", "kind": "question", "label": "模块加载或产物裁剪遇到什么症状？", "detail": "先区分加载报错、调用挂死与构建瘦身", "tone": "blue"},
+    {"id": "q_err", "kind": "question", "label": "日志报 badfile 或 corrupt chunk？", "detail": "检查 beam_load.c 错误行与 max_opcode", "tone": "amber"},
+    {"id": "q_hang", "kind": "question", "label": "ensure_loaded / finish_loading 阻塞？", "detail": "检查 code_server 队列与 on_load 回调", "tone": "purple"},
+    {"id": "q_strip", "kind": "question", "label": "生产镜像裁剪 .beam 体积？", "detail": "辨别哪些 Chunk 影响运行与优化", "tone": "teal"},
+    {"id": "r_ver", "kind": "recommend", "label": "核对 OTP 版本与 AtU8/opcode 门槛", "detail": "OTP 29 仅受 169..191；OTP 28 变长 AtU8 在旧版报 corrupt atom table", "tone": "green"},
+    {"id": "r_arg", "kind": "recommend", "label": "查 255 实参上限与自定义字节码", "detail": "fun 捕获变量计入 MAX_ARG=255（#9113）；重编译避旧器", "tone": "green"},
+    {"id": "r_lock", "kind": "recommend", "label": "查 on_load 自调用与旧版锁泄漏", "detail": "on_load 禁外调本模块；OTP 26.1 升级含 #7755 补丁防卡死", "tone": "green"},
+    {"id": "r_batch", "kind": "recommend", "label": "分批原子加载（如每批 100 模块）", "detail": "避开 1000 模块同备 93.75 MiB 峰值与 n>1 含 on_load 的 system_limit", "tone": "green"},
+    {"id": "a_strip", "kind": "antipattern", "label": "避免手工删 Type/Line 块或伪造 Chunk", "detail": "用 beam_lib:strip/1 保留 significant_chunks，保住 JIT 类型与栈行号", "tone": "red"}
+  ],
+  "edges": [
+    {"from": "root", "to": "q_err", "label": "加载失败", "tone": "amber"},
+    {"from": "root", "to": "q_hang", "label": "加载卡顿/挂死", "tone": "purple"},
+    {"from": "root", "to": "q_strip", "label": "产物瘦身", "tone": "teal"},
+    {"from": "q_err", "to": "r_ver", "label": "跨版本编译", "tone": "green"},
+    {"from": "q_err", "to": "r_arg", "label": "too many args", "tone": "green"},
+    {"from": "q_hang", "to": "r_lock", "label": "单模块卡死", "tone": "green"},
+    {"from": "q_hang", "to": "r_batch", "label": "批量热发布", "tone": "green"},
+    {"from": "q_strip", "to": "a_strip", "label": "删调试信息", "tone": "red"}
+  ],
+  "note": "来源：OTP 29.2 beam_load.c / beam_lib.erl / #7725 / #9113 与 calc/07.py"
+}

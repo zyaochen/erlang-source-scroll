@@ -1,0 +1,31 @@
+{
+  "type": "spacetime",
+  "title": "两阶段非阻塞加载时序：并行准备与指令屏障原子切换",
+  "subtitle": "prepare_loading 零全局锁并行解析编译；finish_loading 经指令屏障与 Thread Progress 原子翻页",
+  "badge": "加载时序",
+  "width": 1200,
+  "lane_height": 92,
+  "nodes": [
+    {"id": "client", "label": "加载进程 (Client)", "role": "prepare/finish", "tone": "blue", "icon": "bolt"},
+    {"id": "stage", "label": "Staging 槽位", "role": "code_ix = 1", "tone": "purple", "icon": "server"},
+    {"id": "scheds", "label": "全部普通调度器", "role": "active_ix = 0", "tone": "teal", "icon": "server"},
+    {"id": "aux", "label": "屏障与提交回调", "role": "commit_code_ix", "tone": "green", "icon": "crown"}
+  ],
+  "messages": [
+    {"from": "client", "to": "stage", "t1": 1.8, "t2": 2.9, "label": "1. seize stage+mod 权限并写入 6 类表", "tone": "purple"},
+    {"from": "stage", "to": "scheds", "t1": 3.8, "t2": 5.0, "label": "2. 派发指令屏障 aux_work（同步 I-Cache）", "tone": "amber"},
+    {"from": "scheds", "to": "aux", "t1": 5.5, "t2": 6.8, "label": "3. 全核越过 Thread Progress 安全点", "tone": "teal"},
+    {"from": "aux", "to": "stage", "t1": 7.2, "t2": 8.0, "label": "4. 原子翻转 active_ix=1, staging=2", "tone": "green"},
+    {"from": "aux", "to": "client", "t1": 8.4, "t2": 9.4, "label": "5. 释放加载权限并唤醒进程返回 ok", "tone": "blue"}
+  ],
+  "events": [
+    {"node": "client", "t": 0.9, "label": "prepare_loading 并行解包+编译", "tone": "blue", "kind": "dot", "pos": "above"},
+    {"node": "client", "t": 4.2, "t2": 8.8, "label": "仅挂起加载进程（零 STW）", "tone": "amber", "kind": "gc_pause", "pos": "below"},
+    {"node": "scheds", "t": 2.2, "label": "无屏障读 active_ix=0 照常跑业务", "tone": "teal", "kind": "dot", "pos": "above"},
+    {"node": "aux", "t": 7.6, "label": "单次原子写生效", "tone": "green", "kind": "commit", "pos": "below"}
+  ],
+  "callouts": [
+    {"node": "scheds", "t": 8.4, "text": "此后经消息/ETS 等 IPC 屏障同步，全核因果可见新版代码", "side": "bottom", "tone": "green"}
+  ],
+  "note": "来源：OTP 29.2 beam_bif_load.c:340-568、code_ix.c:120-182 与 CodeLoading.md"
+}

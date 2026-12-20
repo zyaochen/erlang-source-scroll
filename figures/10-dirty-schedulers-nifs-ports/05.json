@@ -1,0 +1,126 @@
+{
+  "type": "spacetime",
+  "title": "Dirty NIF 借影子进程释放主锁并经终结器回归普通核",
+  "subtitle": "两次跨线程移交换取非阻塞主进程锁：外部仍可发消息与查询状态，返回后合并堆碎片",
+  "badge": "移交时序",
+  "width": 1220,
+  "lane_height": 74,
+  "nodes": [
+    {
+      "id": "norm",
+      "label": "普通调度器",
+      "role": "执行 BEAM 指令与终结",
+      "tone": "blue",
+      "icon": "server"
+    },
+    {
+      "id": "pcb",
+      "label": "真实 PCB (c_p)",
+      "role": "ERTS_PROC_LOCK_MAIN",
+      "tone": "slate",
+      "icon": "crown"
+    },
+    {
+      "id": "dirty",
+      "label": "Dirty 调度器",
+      "role": "erts_dirty_process_main",
+      "tone": "amber",
+      "icon": "bolt"
+    },
+    {
+      "id": "shadow",
+      "label": "影子进程 (sproc)",
+      "role": "缓存 htop / 独立 mbuf",
+      "tone": "teal",
+      "icon": "clock"
+    }
+  ],
+  "messages": [
+    {
+      "from": "norm",
+      "to": "pcb",
+      "t1": 0.6,
+      "t2": 1.2,
+      "label": "置 DIRTY_CPU/IO_PROC 切入全局队列",
+      "tone": "blue"
+    },
+    {
+      "from": "pcb",
+      "to": "dirty",
+      "t1": 1.6,
+      "t2": 2.2,
+      "label": "Dirty 线程出队并持 MAIN 锁",
+      "tone": "amber"
+    },
+    {
+      "from": "dirty",
+      "to": "shadow",
+      "t1": 2.5,
+      "t2": 3.1,
+      "label": "erts_make_dirty_shadow_proc",
+      "tone": "teal"
+    },
+    {
+      "from": "dirty",
+      "to": "pcb",
+      "t1": 3.3,
+      "t2": 3.8,
+      "label": "释放 MAIN 锁（允许收消息）",
+      "tone": "green",
+      "style": "dashed"
+    },
+    {
+      "from": "dirty",
+      "to": "pcb",
+      "t1": 6.4,
+      "t2": 6.9,
+      "label": "重新锁 MAIN 检查 EXITING",
+      "tone": "amber"
+    },
+    {
+      "from": "shadow",
+      "to": "pcb",
+      "t1": 7.1,
+      "t2": 7.6,
+      "label": "erts_flush_dirty_shadow_proc 合并堆",
+      "tone": "teal"
+    },
+    {
+      "from": "dirty",
+      "to": "norm",
+      "t1": 8.0,
+      "t2": 8.7,
+      "label": "schedule(dirty_nif_finalizer) 回普通核",
+      "tone": "blue"
+    }
+  ],
+  "events": [
+    {
+      "node": "dirty",
+      "t": 4.0,
+      "t2": 6.2,
+      "label": "(*dirty_nif)(&env) 无主锁运行",
+      "tone": "amber",
+      "kind": "gc_pause",
+      "pos": "above"
+    },
+    {
+      "node": "norm",
+      "t": 9.1,
+      "label": "nfunc_restore 返回",
+      "tone": "green",
+      "kind": "commit",
+      "pos": "below"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "shadow",
+      "t": 5.1,
+      "text": "若设 ERL_NIF_OPT_DELAY_HALT，调用前后原位置位 BLOCK 防 halt 撞 atexit",
+      "side": "bottom",
+      "tone": "purple"
+    }
+  ],
+  "note": "来源：OTP 29.2 erl_nif.c:426-552 / erl_nfunc_sched.h:198-294 / beam_common.c:61-285"
+}

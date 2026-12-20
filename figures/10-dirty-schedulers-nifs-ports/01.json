@@ -1,0 +1,62 @@
+{
+  "type": "evolution_chain",
+  "title": "BEAM 外部扩展四代演进：从管线隔离到脏调度分层",
+  "subtitle": "在软实时抢占、零拷贝性能与故障域隔离三者之间持续校准边界（OTP R1–29.2）",
+  "badge": "演进链",
+  "width": 1240,
+  "cols": 4,
+  "steps": [
+    {
+      "era": "R1–R12",
+      "title": "External Port 与 C Node",
+      "problem": "外部原生库崩溃不能连累 BEAM，阻塞调用不能卡死单核",
+      "breakthrough": "以 OS 管道或分布网协议把原生代码放进独立 OS 进程",
+      "new_pain": "跨进程拷贝与序列化开销高，1 MiB 往返达数百微秒",
+      "tone": "slate"
+    },
+    {
+      "era": "R7–R15",
+      "title": "Linked-in Port Driver",
+      "problem": "高频短包与底层网络 I/O 难以承受管道上下文切换",
+      "breakthrough": "动态库加载入 VM，以端口锁与异步信号队列共享内存",
+      "new_pain": "回调接口繁重，且任意段错误会直接拖垮整节点",
+      "tone": "amber"
+    },
+    {
+      "era": "R13B–R16",
+      "title": "NIF 与时间片协作切片",
+      "problem": "算法与加解密热点需要像普通 BIF 一样零拷贝直接调用",
+      "breakthrough": "引入 NIF 直接读写 Refc Binary，R16 增加 enif_consume_timeslice",
+      "new_pain": "超过 1 ms 的同步 NIF 摧毁全节点尾延迟，手工切片侵入重",
+      "tone": "blue"
+    },
+    {
+      "era": "OTP 20–29.2",
+      "title": "Dirty 调度池与安全治理",
+      "problem": "长计算与阻塞 I/O 原生库无法改写为协作切片形态",
+      "breakthrough": "Dirty CPU/I/O 非托管隔离池、影子进程与 OTP 26 DELAY_HALT",
+      "new_pain": "Dirty I/O 全局共享队列易被慢 RPC 耗尽，默认栈仅 320 KiB",
+      "tone": "green"
+    }
+  ],
+  "branches": [
+    {
+      "title": "内存安全内联路线",
+      "detail": "Rustler 捕获 panic 并消除内存越界，亚毫秒走普通核，长任务标 Dirty",
+      "tone": "teal"
+    },
+    {
+      "title": "强故障域隔离路线",
+      "detail": "不可信或含全局锁的 C/C++ 遗留库回归 External Port 或 C Node 隔离",
+      "tone": "purple"
+    }
+  ],
+  "sticky_notes": [
+    {
+      "title": "核心取舍",
+      "text": "越靠近调度器线程延迟越低（0.08 us），但越丧失抢占保护与独立崩溃边界。",
+      "tone": "amber"
+    }
+  ],
+  "note": "来源：OTP 29.2 erl_nif.h (2.18) / erl_nif.c / PortSignals.md 与 calc/10.py"
+}

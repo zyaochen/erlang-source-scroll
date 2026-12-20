@@ -1,0 +1,54 @@
+{
+  "type": "evolution_chain",
+  "title": "BeamAsm 五代特化链：类型引导到小端位串折叠",
+  "subtitle": "保留单指令编译低延迟，借 Type Chunk、基本块缓存与位串合并持续压榨原生代码密度",
+  "badge": "特化演进",
+  "width": 1240,
+  "cols": 3,
+  "steps": [
+    {
+      "era": "OTP 24（2021）",
+      "title": "x86-64 首版与全局片段",
+      "problem": "早期原型代码体积 2.0x 且仅靠单指令翻译难兼顾体积",
+      "breakthrough": "抽离 90+ 全局共享片段与原生栈指针，体积压至 ~1.10x",
+      "new_pain": "每指令不知操作数类型，仍需生成完整动态标签检查",
+      "tone": "slate"
+    },
+    {
+      "era": "OTP 25–26（2022–2023）",
+      "title": "ARM64 后端与 Type Chunk",
+      "problem": "SSA 编译器知晓类型却受 32/64-bit 可移植性限制无法落盘特化",
+      "breakthrough": "版本化 Type Chunk 贯通 JIT，元组 5->3、小整数 < 11->4 指令",
+      "new_pain": "相邻指令反复读写同一 X/Y 槽位，访存仍显冗余",
+      "tone": "blue"
+    },
+    {
+      "era": "OTP 27–29.2（2024–2026）",
+      "title": "RegisterCache 与小端位串折叠",
+      "problem": "跨基本块寄存器分配过重；多段小端协议编解码写内存过密",
+      "breakthrough": "20/16 槽块内寄存器缓存 + Type v4 Native Record + OTP 29 小端折叠",
+      "new_pain": "缓存 clobber 契约须手工标注，漏标引发单架构风险",
+      "tone": "green"
+    }
+  ],
+  "branches": [
+    {
+      "title": "编译期 SSA 类型分析（ERL-06）",
+      "detail": "产出 13 种 BeamTypeId 与 min/max/unit，写入版本化 Type Chunk v4",
+      "tone": "teal"
+    },
+    {
+      "title": "加载期 64-bit JIT 消费（ERL-08）",
+      "detail": "exact_type/always_small 裁掉溢出与标签分支，旧版加载器安全回退 ANY",
+      "tone": "purple"
+    }
+  ],
+  "sticky_notes": [
+    {
+      "title": "实测收益（OTP 25–29）",
+      "text": "OTP 26 位串与类型优化令 base64 编码提速 ~4x、解码 >3x；OTP 29 PR #10126 进一步将多段小端构造写内存缩减 66.7%–87.5%。",
+      "tone": "amber"
+    }
+  ],
+  "note": "来源：Erlang/OTP Blog（2022/2023/2026）、OTP 29.2 beam_file.c、beam_jit_bs.cpp 与 calc/08.py。"
+}

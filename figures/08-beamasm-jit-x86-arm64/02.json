@@ -1,0 +1,61 @@
+{
+  "type": "matrix_diff",
+  "title": "四类 BEAM 执行引擎对照：简单模板换来低开销",
+  "subtitle": "在加载延迟、代码体积、跨界成本与维护复杂度四维权衡，BeamAsm 选出最窄稳态",
+  "badge": "方案对照",
+  "width": 1200,
+  "name_col_width": 185,
+  "name_col_title": "引擎路线",
+  "columns": ["编译时机与延迟", "模式切换与热加载", "代码体积与加速", "维护与可移植性"],
+  "rows": [
+    {
+      "name": "直接线程化解释器",
+      "subtitle": "emu（基线）",
+      "badge": "全平台兜底",
+      "tone": "slate",
+      "cells": [
+        "加载即用，330 条融合规则重写字节码",
+        "单一模式，热加载与断点改写最简",
+        "代码最紧凑（1.00x），典型负载基准 1.0x",
+        "纯 C 编写，支持 32/64-bit 及任意 CPU"
+      ]
+    },
+    {
+      "name": "HiPE 原生编译",
+      "subtitle": "OTP R8–23 已移除",
+      "badge": "历史方案",
+      "tone": "amber",
+      "cells": [
+        "离线 AOT 编译，大型工程构建耗时极长",
+        "解释器与 HiPE 混合运行，跨界切换开销高",
+        "顺序计算快，大集群消息/ETS 负载收益小",
+        "独立编译器后端，难以跟进新 BEAM 指令"
+      ]
+    },
+    {
+      "name": "LLVM Tracing JIT",
+      "subtitle": "三代研究原型",
+      "badge": "未合入主线",
+      "tone": "red",
+      "cells": [
+        "运行期追踪热点再调 LLVM，预热延迟高",
+        "解释态与编译态频繁回退（deopt）复杂",
+        "长跑循环快，短命多遍编译场景易倒退",
+        "绑定庞大 LLVM 依赖，维护成本极高"
+      ]
+    },
+    {
+      "name": "BeamAsm 模板 JIT",
+      "subtitle": "OTP 24–29.2 默认",
+      "badge": "生产主线",
+      "tone": "blue",
+      "cells": [
+        "加载期逐指令 AsmJit 翻译，线性低延迟",
+        "全模块统一原生码，零解释/原生切换开销",
+        "共享片段压至 1.10x 体积，典型提速 1.3x–4x",
+        "仅限 64-bit x86-64 与 ARM64，需 C++17"
+      ]
+    }
+  ],
+  "note": "来源：OTP 29.2 BeamAsm.md、A first look at the JIT（2020）、The Road to the JIT（2020）与 calc/08.py。"
+}

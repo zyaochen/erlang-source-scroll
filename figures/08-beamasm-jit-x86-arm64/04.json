@@ -1,0 +1,31 @@
+{
+  "type": "spacetime",
+  "title": "运行时栈切换时序：进出 C 边界精确同步最小集合",
+  "subtitle": "小容量 Erlang 栈无法承载 C 函数深调用，emit_enter/leave_runtime 按 Update 位掩码回写必要状态",
+  "badge": "边界时序",
+  "width": 1160,
+  "lane_height": 94,
+  "nodes": [
+    {"id": "erl", "label": "BeamAsm 代码", "role": "Erlang 栈 E", "tone": "blue", "icon": "bolt"},
+    {"id": "pcb", "label": "struct process", "role": "htop/stop/fcalls", "tone": "amber", "icon": "server"},
+    {"id": "xarr", "label": "x_reg_array", "role": "ErtsSchedulerRegs", "tone": "teal", "icon": "server"},
+    {"id": "crt", "label": "ERTS C 运行时", "role": "C 栈 runtime_stack", "tone": "green", "icon": "crown"}
+  ],
+  "events": [
+    {"node": "erl", "t": 1.0, "kind": "dot", "label": "检查 S_REDZONE(3*CP)", "tone": "blue"},
+    {"node": "crt", "t": 4.2, "t2": 6.4, "kind": "gc_pause", "label": "执行 BIF / 分配 / GC", "pos": "above", "tone": "green"},
+    {"node": "erl", "t": 9.4, "kind": "dot", "label": "继续执行原生模板", "tone": "blue"}
+  ],
+  "messages": [
+    {"from": "erl", "to": "pcb", "t1": 1.4, "t2": 2.4, "label": "enter: AVX/stp 写 htop+stop+fcalls", "mono": true, "tone": "amber"},
+    {"from": "erl", "to": "xarr", "t1": 2.5, "t2": 3.4, "label": "ARM64 按 live 刷 X4-5 (eXRegs 刷 X0-5)", "tone": "teal"},
+    {"from": "erl", "to": "crt", "t1": 3.5, "t2": 4.1, "label": "x86 切 RSP->runtime_stack + vzeroupper", "mono": true, "tone": "blue"},
+    {"from": "crt", "to": "pcb", "t1": 6.5, "t2": 7.3, "label": "更新 c_p->htop / stop / fcalls", "mono": true, "tone": "green"},
+    {"from": "pcb", "to": "erl", "t1": 7.5, "t2": 8.3, "label": "leave: 按同组 Update 掩码重载", "mono": true, "tone": "amber"},
+    {"from": "xarr", "to": "erl", "t1": 8.4, "t2": 9.1, "label": "恢复硬件 X 寄存器 + eCodeIndex", "tone": "teal"}
+  ],
+  "callouts": [
+    {"node": "pcb", "t": 4.8, "text": "硬约束：emit_enter_runtime 与 emit_leave_runtime 的 Update 模板位必须严格一致；x86 无 FP 时用 RBP 暂存 E。", "side": "bottom", "tone": "amber"}
+  ],
+  "note": "来源：OTP 29.2 jit/x86/beam_asm.hpp:699-868、jit/arm/beam_asm.hpp:459-615 与 BeamAsm.md。"
+}

@@ -1,0 +1,40 @@
+{
+  "type": "quorum_ring",
+  "mode": "quorum",
+  "title": "三代代码索引轮转环与六类访问表的无锁读隔离",
+  "subtitle": "ERTS_NUM_CODE_IX=3 让读、写与延迟回收彻底错峰；BeamAsm 另辟第 4 槽承载 save_calls 拦截",
+  "badge": "三代隔离环",
+  "width": 1200,
+  "body_height": 480,
+  "nodes": [
+    {"id": "ix0", "label": "code_ix = 0", "tag": "Active 只读", "angle": -90, "tone": "green", "icon": "crown"},
+    {"id": "ix1", "label": "code_ix = 1", "tag": "Staging 写入", "angle": 30, "tone": "blue", "icon": "bolt"},
+    {"id": "ix2", "label": "code_ix = 2", "tag": "Prev 退场待清", "angle": 150, "tone": "amber", "icon": "clock"},
+    {"id": "ix3", "label": "slot 3 (JIT)", "tag": "save_calls 专用", "angle": -30, "tone": "purple", "icon": "server"},
+    {"id": "tabs", "label": "6 类代码表", "tag": "exp/mod/fun/rec/cat/rng", "angle": 90, "tone": "teal", "icon": "server"}
+  ],
+  "groups": [
+    {"label": "三代轮转核心（ERTS_NUM_CODE_IX = 3）", "members": ["ix0", "ix1", "ix2"], "tone": "blue"},
+    {"label": "BeamAsm 4 槽派发地址表", "members": ["ix0", "ix3"], "tone": "purple"}
+  ],
+  "edges": [
+    {"from": "ix1", "to": "ix0", "label": "commit 后升级为 Active", "tone": "green", "curve": -22},
+    {"from": "ix0", "to": "ix2", "label": "原 Active 退入 Prev 静默期", "tone": "amber", "curve": -22},
+    {"from": "ix2", "to": "ix1", "label": "跨 2 轮进度后复用为 Staging", "tone": "blue", "dashed": true, "curve": -22},
+    {"from": "ix1", "to": "tabs", "label": "start_staging 复制更新 6 表", "tone": "teal", "curve": 18},
+    {"from": "ix0", "to": "tabs", "label": "read_nob 无屏障读派发指针", "tone": "green", "curve": -18}
+  ],
+  "side_notes": [
+    {
+      "title": "为何 3 代而非 2 代",
+      "text": "若仅 2 代，启动下次 staging 前须额外等一轮 Thread Progress；3 代轮转使上轮提交屏障自然洗净旧槽。",
+      "tone": "blue"
+    },
+    {
+      "title": "内存占用实测",
+      "text": "10,000 个导出函数的派发指针数组在解释器（3 槽）仅占 234.38 KiB，BeamAsm（4 槽）占 312.50 KiB。",
+      "tone": "amber"
+    }
+  ],
+  "note": "来源：OTP 29.2 code_ix.h / code_ix.c / CodeLoading.md 与 calc/07.py"
+}

@@ -1,0 +1,36 @@
+{
+  "type": "state_machine",
+  "title": "加载期指令变换状态机：滑窗融合与位掩码特化",
+  "subtitle": "load_code 在单遍流式读取中驱动 erts_transform_engine 与 mask[3] 查找，完成 Generic 到 Specific 转换",
+  "badge": "变换状态机",
+  "width": 1200,
+  "row_height": 150,
+  "states": [
+    {"id": "read", "label": "解码 Generic", "sub": "beamcodereader_next", "row": 0, "col": 0, "tone": "blue", "icon": "server"},
+    {"id": "window", "label": "前向滑窗检查", "sub": "genop->next != NULL", "row": 0, "col": 1, "tone": "purple", "icon": "clock"},
+    {"id": "transform", "label": "变换引擎匹配", "sub": "erts_transform_engine", "row": 0, "col": 2, "tone": "amber", "icon": "bolt"},
+    {"id": "mask", "label": "位掩码特化", "sub": "mask[3] 6操作数", "row": 1, "col": 1, "tone": "teal", "icon": "crown"},
+    {"id": "emit", "label": "发射机器码/字", "sub": "beam_load_emit_op", "row": 1, "col": 2, "tone": "green", "icon": "bolt"},
+    {"id": "err", "label": "拒绝加载", "sub": "badfile / 重编译", "row": 1, "col": 0, "tone": "red", "icon": "crash"}
+  ],
+  "transitions": [
+    {"from": "read", "to": "window", "label": "追加链表尾部", "tone": "blue"},
+    {"from": "read", "to": "err", "label": "非法 opcode/tag", "tone": "red", "dashed": true},
+    {"from": "window", "to": "read", "label": "仅1条且需变换", "tone": "slate", "dashed": true, "curve": -28},
+    {"from": "window", "to": "transform", "label": "transform!=0 且>=2条", "tone": "amber"},
+    {"from": "transform", "to": "read", "label": "TE_SHORT_WINDOW", "tone": "slate", "dashed": true, "curve": -45},
+    {"from": "transform", "to": "transform", "label": "TE_OK 递归再匹配", "tone": "amber"},
+    {"from": "transform", "to": "mask", "label": "TE_FAIL 转特化", "tone": "teal"},
+    {"from": "window", "to": "mask", "label": "transform==0 直通", "tone": "teal"},
+    {"from": "mask", "to": "emit", "label": "命中 specific_op", "tone": "green"},
+    {"from": "mask", "to": "err", "label": "num_specific==0 (废弃)", "tone": "red", "dashed": true},
+    {"from": "emit", "to": "window", "label": "弹出首指令续跑", "tone": "green", "curve": 25}
+  ],
+  "guards_title": "变换引擎硬不变量（beam_load.c:417-680）",
+  "guards": [
+    "1. 前向启发：绝大多数规则需 >=2 条指令，窗口仅 1 条时直接预取下一条减少 TE_SHORT_WINDOW。",
+    "2. 重写必须单调收敛：ops.tab 禁止把 A 重写回同构 A，否则加载器在 do_transform 死循环。",
+    "3. mask[3] 用 3 个 Uint32 打包 6 个 16-bit 操作数位图；超过 6 参的指令须经变换拆解或仅设 1 条 specific。"
+  ],
+  "note": "来源：OTP 29.2 beam_load.c:417-680 与 beam_makeops.md"
+}

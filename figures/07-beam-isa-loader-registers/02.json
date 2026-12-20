@@ -1,0 +1,92 @@
+{
+  "type": "log_tape",
+  "title": "调度器寄存器块与进程栈帧剖面：X/F 共享与 Y 私有",
+  "subtitle": "X/F 归属调度器线程每核 16.06 KiB；Y 与 CP 栖身各进程私有堆栈并留 S_RESERVED 红区",
+  "badge": "内存剖面",
+  "width": 1200,
+  "panels": [
+    {
+      "label": "(a) 每调度器独占 ErtsSchedulerRegisters（x86-64 rbx / ARM64 x19 锚定 x_reg_array 基址）",
+      "replicas": [
+        {
+          "label": "aux_regs (负偏移)",
+          "role": "offset <= 128 B",
+          "icon": "bolt",
+          "tone": "purple",
+          "commit_idx": 2,
+          "entries": [
+            {"idx": 1, "term": 0, "cmd": "runtime_stack", "state": "committed"},
+            {"idx": 2, "term": 0, "cmd": "TMP_MEM[5]", "state": "committed"},
+            {"idx": 3, "term": 0, "cmd": "erl_bits_state", "state": "committed"}
+          ]
+        },
+        {
+          "label": "x_reg_array",
+          "role": "1027 词 / 8,256 B",
+          "icon": "server",
+          "tone": "blue",
+          "commit_idx": 2,
+          "entries": [
+            {"idx": 1, "term": 1, "cmd": "x(0)..x(5) 热区", "state": "committed"},
+            {"idx": 2, "term": 1, "cmd": "x(6)..x(1023)", "state": "committed"},
+            {"idx": 3, "term": 1, "cmd": "+3 Guard/Trap 槽", "state": "pending"}
+          ]
+        },
+        {
+          "label": "f_reg_array",
+          "role": "1024 double / 8,192 B",
+          "icon": "clock",
+          "tone": "teal",
+          "commit_idx": 2,
+          "entries": [
+            {"idx": 1, "term": 2, "cmd": "fr(0)..fr(7)", "state": "committed"},
+            {"idx": 2, "term": 2, "cmd": "fr(8)..fr(1023)", "state": "committed"},
+            {"idx": 3, "term": 2, "cmd": "不跨调用/不换出", "state": "pending"}
+          ]
+        }
+      ],
+      "callout": "切出进程时仅按 c_p->arity 拷贝存活 X 寄存器（arity<=6 落入 PCB 内联 def_arg_reg[6]，仅 48 B）"
+    },
+    {
+      "label": "(b) 每进程私有共享栈堆（E 向下生长，HTOP 向上生长，中间预留 S_RESERVED 防撞堆）",
+      "replicas": [
+        {
+          "label": "进程栈帧 (E 向下)",
+          "role": "allocate Ns Live",
+          "icon": "crown",
+          "tone": "green",
+          "commit_idx": 3,
+          "entries": [
+            {"idx": 1, "term": 3, "cmd": "E[0]: CP (1或2词)", "state": "committed"},
+            {"idx": 2, "term": 3, "cmd": "y(0)..y(Ns-1)", "state": "committed"},
+            {"idx": 3, "term": 3, "cmd": "上层调用帧", "state": "committed"}
+          ]
+        },
+        {
+          "label": "自由区与红区",
+          "role": "S_RESERVED = 4或8词",
+          "icon": "crash",
+          "tone": "amber",
+          "commit_idx": 1,
+          "entries": [
+            {"idx": 1, "term": 4, "cmd": "S_REDZONE (3*CP)", "state": "conflict"},
+            {"idx": 2, "term": 4, "cmd": "未分配自由词", "state": "pending"}
+          ]
+        },
+        {
+          "label": "进程堆 (HTOP 向上)",
+          "role": "test_heap Nh",
+          "icon": "server",
+          "tone": "slate",
+          "commit_idx": 2,
+          "entries": [
+            {"idx": 1, "term": 5, "cmd": "Cons/Tuple/Float", "state": "committed"},
+            {"idx": 2, "term": 5, "cmd": "HEAP_START 起", "state": "committed"}
+          ]
+        }
+      ],
+      "callout": "开启 ERLANG_FRAME_POINTERS 时 CP_SIZE 由 1 词升至 2 词，S_RESERVED 由 4 词升至 8 词，100 层 4Y 递归增 800 B"
+    }
+  ],
+  "note": "来源：OTP 29.2 erl_vm.h / erl_process.h:626-685 与 calc/07.py"
+}

@@ -1,0 +1,26 @@
+{
+  "type": "state_machine",
+  "title": "代码页密封与断点补丁：单字节跳转改写零停顿生效",
+  "subtitle": "借 W^X 双映射与 8/12 字节函数序言，tracing 与 NIF 加载无需停机重编译",
+  "badge": "热补丁状态机",
+  "width": 1160,
+  "row_height": 175,
+  "states": [
+    {"id": "sealed", "label": "Sealed（RX 运行态）", "sub": "x86: EB 06 跳过序言 | ARM: 0x14000002", "row": 0, "col": 0, "tone": "green", "icon": "server"},
+    {"id": "unsealed", "label": "Unsealed（RW 可写窗）", "sub": "erts_unseal_module -> kReadWrite", "row": 0, "col": 1, "tone": "amber", "icon": "bolt"},
+    {"id": "patched", "label": "Patched（待刷缓存）", "sub": "x86 改 0x01 / ARM 改 0x14000001 + flag", "row": 1, "col": 1, "tone": "blue", "icon": "clock"},
+    {"id": "active", "label": "Active BP（拦截态）", "sub": "跳转共享跳板读 breakpoint_flag 分流", "row": 1, "col": 0, "tone": "purple", "icon": "crown"}
+  ],
+  "transitions": [
+    {"from": "sealed", "to": "unsealed", "label": "开启 trace / load_nif", "tone": "amber", "curve": -22},
+    {"from": "unsealed", "to": "patched", "label": "写 RW 镜像页", "tone": "blue", "curve": 70},
+    {"from": "patched", "to": "active", "label": "flush_icache + seal + TP", "tone": "purple", "curve": 24},
+    {"from": "active", "to": "sealed", "label": "flag 清零回写 06/02", "tone": "green", "style": "dashed", "curve": -70}
+  ],
+  "guards_title": "跨核可见性守卫（beam_jit_main.cpp & beam_asm.h）",
+  "guards": [
+    "ARM64 Linux 手动失效序列：dc cvau（清 D-Cache）-> dsb ish -> ic ivau（失效 I-Cache）-> dsb ish",
+    "双映射写地址与执行线性地址不同：所有托管调度器须经 Thread Progress 执行指令同步屏障（ISB/序列化）"
+  ],
+  "note": "来源：OTP 29.2 beam_asm.h:126-262、beam_jit_main.cpp:430-506 与 asm_load.c:1127-1160。"
+}

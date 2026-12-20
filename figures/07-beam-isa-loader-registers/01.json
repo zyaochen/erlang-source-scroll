@@ -1,0 +1,62 @@
+{
+  "type": "evolution_chain",
+  "title": "BEAM 指令集与加载器四代演进：从栈机到无锁提交",
+  "subtitle": "寄存器解耦、Generic/Specific 分层与三代 code_ix 逐代解除性能与停顿瓶颈",
+  "badge": "演进链",
+  "width": 1240,
+  "cols": 4,
+  "steps": [
+    {
+      "era": "1990s JAM",
+      "title": "基于栈的字节码机",
+      "problem": "早期解释器反复压栈弹栈，指令条数膨胀且访存密集",
+      "breakthrough": "以求值栈承载中间值，实现最早的跨平台 Erlang 运行时",
+      "new_pain": "每条操作都要读写栈顶，难以匹配现代 CPU 寄存器架构",
+      "tone": "slate"
+    },
+    {
+      "era": "BEAM–R15",
+      "title": "寄存器机与全局 STW 加载",
+      "problem": "栈机分派过重，需要更紧凑的指令流与无装箱浮点",
+      "breakthrough": "引入 X/Y/F 寄存器、IFF 容器与 Generic->Specific 超指令",
+      "new_pain": "加载模块须暂停全部调度器，核数越多停顿越长",
+      "tone": "amber"
+    },
+    {
+      "era": "OTP R16B (2013)",
+      "title": "两阶段非阻塞加载",
+      "problem": "线上热更模块触发全节点急刹，破坏软实时尾延迟",
+      "breakthrough": "拆分 prepare_loading 与 finish_loading，靠三代 code_ix 原子切换",
+      "new_pain": "解释器仍受间接跳转分派掣肘，LitT 需 zlib 解压",
+      "tone": "blue"
+    },
+    {
+      "era": "OTP 24–29.2",
+      "title": "BeamAsm 协同与现代 Chunk",
+      "problem": "解释器与原生码指令集诉求分化，类型与记录缺二进制载体",
+      "breakthrough": "保留 191 条稳定 Generic ABI，新增 Type v4、DbgB、Recs 与无压缩 LitT",
+      "new_pain": "JIT 加载器须严守与后端的偏移契约，如浮点二次缩放缺陷",
+      "tone": "green"
+    }
+  ],
+  "branches": [
+    {
+      "title": "解释器兼容路线",
+      "detail": "emu/ops.tab 保留 334 条变换规则与 64-bit 指令字紧凑打包，降低分派跳转",
+      "tone": "teal"
+    },
+    {
+      "title": "BeamAsm 原生路线",
+      "detail": "x86-64/ARM64 精简为 235/250 条规则，借助 Type 提示与硬件寄存器直译机器码",
+      "tone": "purple"
+    }
+  ],
+  "sticky_notes": [
+    {
+      "title": "跨版本 ABI 红线",
+      "text": "OTP 29.2 仅接收 max_opcode 在 169（OTP 23）至 191 间的 BEAM 文件，且编译地板锁定在 181（OTP 26）。",
+      "tone": "amber"
+    }
+  ],
+  "note": "来源：OTP 29.2 genop.tab / beam_load.c / CodeLoading.md / beam_makeops.md"
+}

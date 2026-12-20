@@ -1,0 +1,94 @@
+{
+  "type": "log_tape",
+  "title": "BEAM 文件容器与紧凑操作数编码：四字节对齐加变长标签",
+  "subtitle": "FOR1/BEAM 封装 16 类 IFF 块，指令操作数靠 3-bit 标签把 90% 常用寄存器压至 1 字节",
+  "badge": "格式剖面",
+  "width": 1220,
+  "panels": [
+    {
+      "label": "(a) .beam 外部 IFF 文件容器（每个 Chunk 按 (size + 3) & ~3 填充至 4 字节边界）",
+      "replicas": [
+        {
+          "label": "IFF 头 (12 B)",
+          "role": "iff_init 校验",
+          "icon": "crown",
+          "tone": "purple",
+          "commit_idx": 3,
+          "entries": [
+            {"idx": 1, "term": 0, "cmd": "FOR1 (4 B)", "state": "committed"},
+            {"idx": 2, "term": 0, "cmd": "form_size (4 B)", "state": "committed"},
+            {"idx": 3, "term": 0, "cmd": "BEAM (4 B)", "state": "committed"}
+          ]
+        },
+        {
+          "label": "必需与核心块",
+          "role": "MD5 校验覆盖",
+          "icon": "server",
+          "tone": "blue",
+          "commit_idx": 4,
+          "entries": [
+            {"idx": 1, "term": 1, "cmd": "AtU8 (UTF-8)", "state": "committed"},
+            {"idx": 2, "term": 1, "cmd": "Code (16B头)", "state": "committed"},
+            {"idx": 3, "term": 1, "cmd": "ImpT / ExpT", "state": "committed"},
+            {"idx": 4, "term": 1, "cmd": "LitT (OTP28不压缩)", "state": "committed"}
+          ]
+        },
+        {
+          "label": "现代扩展与可选块",
+          "role": "strip 可裁 Dbgi/Attr",
+          "icon": "bolt",
+          "tone": "green",
+          "commit_idx": 3,
+          "entries": [
+            {"idx": 1, "term": 2, "cmd": "Type v4 (OTP29)", "state": "committed"},
+            {"idx": 2, "term": 2, "cmd": "Recs (EEP 79)", "state": "committed"},
+            {"idx": 3, "term": 2, "cmd": "Line / DbgB", "state": "committed"},
+            {"idx": 4, "term": 2, "cmd": "Attr/CInf/Dbgi", "state": "pending"}
+          ]
+        }
+      ],
+      "callout": "典型 48.03 KiB 模块经 beam_lib:strip 剔除调试块后降至 36.88 KiB（-23.21%）；MD5 显式清零 FunT 的 4 B OldUniq"
+    },
+    {
+      "label": "(b) Compact Term Encoding（低 3 bit 主标签 0..7，变长编码均耗 1.11 B 省 86.12% 对比 64-bit 定长）",
+      "replicas": [
+        {
+          "label": "1 字节短码",
+          "role": "bit3=0 (值 0..15)",
+          "icon": "bolt",
+          "tone": "green",
+          "commit_idx": 2,
+          "entries": [
+            {"idx": 1, "term": 0, "cmd": "b7..b4: 4位值", "state": "committed"},
+            {"idx": 2, "term": 0, "cmd": "b3=0 | b2..0:tag", "state": "committed"}
+          ]
+        },
+        {
+          "label": "2 字节中码",
+          "role": "bit3=1,bit4=0 (0..2047)",
+          "icon": "server",
+          "tone": "blue",
+          "commit_idx": 2,
+          "entries": [
+            {"idx": 1, "term": 1, "cmd": "高3位 + 扩展1字节", "state": "committed"},
+            {"idx": 2, "term": 1, "cmd": "覆盖全部 1024 槽", "state": "committed"}
+          ]
+        },
+        {
+          "label": "TAG_z 扩展 (tag=7)",
+          "role": "子类型 z=1..5",
+          "icon": "crown",
+          "tone": "amber",
+          "commit_idx": 3,
+          "entries": [
+            {"idx": 1, "term": 2, "cmd": "z=1列表 z=2浮点l", "state": "committed"},
+            {"idx": 2, "term": 2, "cmd": "z=3分配 z=4字面q", "state": "committed"},
+            {"idx": 3, "term": 2, "cmd": "z=5 类型提示<<10", "state": "committed"}
+          ]
+        }
+      ],
+      "callout": "z=5 类型提示把 Type 表索引左移 10 bit 拼入寄存器词（要求 REG_MASK < 1024），缺失 Type 块时退化为普通寄存器"
+    }
+  ],
+  "note": "来源：OTP 29.2 beam_file.c:167-240 & 1586-1838、beam_lib.erl 与 calc/07.py"
+}

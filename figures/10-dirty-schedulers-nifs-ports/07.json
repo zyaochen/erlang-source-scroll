@@ -1,0 +1,95 @@
+{
+  "type": "state_machine",
+  "title": "Port 半锁双队列与高低水位背压防止信号洪泛锁死",
+  "subtitle": "无争用快路径立即执行；有争用改异步排入半锁队列，由 8 KiB / 4 KiB 滞回水位自动挂起发送方",
+  "badge": "端口信号",
+  "width": 1220,
+  "row_height": 120,
+  "states": [
+    {
+      "id": "send",
+      "label": "1. 发送方准备信号",
+      "sub": "无锁查 Port 状态与载荷",
+      "row": 0,
+      "col": 0,
+      "tone": "blue",
+      "icon": "bolt"
+    },
+    {
+      "id": "direct",
+      "label": "2A. 立即执行快路径",
+      "sub": "无积压且 trylock 成功",
+      "row": 0,
+      "col": 1,
+      "tone": "green",
+      "icon": "crown"
+    },
+    {
+      "id": "pubq",
+      "label": "2B. 公开锁任务队列",
+      "sub": "端口级锁保护入队",
+      "row": 1,
+      "col": 0,
+      "tone": "amber",
+      "icon": "server"
+    },
+    {
+      "id": "privq",
+      "label": "3. 无锁私有队列执行",
+      "sub": "单次 1000 起步至 4000 归约",
+      "row": 1,
+      "col": 1,
+      "tone": "teal",
+      "icon": "clock"
+    },
+    {
+      "id": "busy",
+      "label": "4. Busy Port / Busy Q",
+      "sub": "发送方挂起 + 按发件人保序",
+      "row": 1,
+      "col": 2,
+      "tone": "red",
+      "icon": "zzz"
+    }
+  ],
+  "transitions": [
+    {
+      "from": "send",
+      "to": "direct",
+      "label": "无争用且非 +spp true",
+      "tone": "green"
+    },
+    {
+      "from": "send",
+      "to": "pubq",
+      "label": "锁忙 / 队列非空 / +spp true",
+      "tone": "amber"
+    },
+    {
+      "from": "pubq",
+      "to": "privq",
+      "label": "单调度器整批搬运",
+      "tone": "teal"
+    },
+    {
+      "from": "privq",
+      "to": "busy",
+      "label": "qsz > 8 KiB 或驱动置 busy",
+      "tone": "red"
+    },
+    {
+      "from": "busy",
+      "to": "privq",
+      "label": "qsz <= 4 KiB 解除挂起",
+      "tone": "green",
+      "curve": -0.35
+    }
+  ],
+  "guards_title": "端口调度与锁不变量（OTP 29.2 erl_port.h / erl_port_task.c / PortSignals.md）",
+  "guards": [
+    "端口锁分驱动级共享锁（默认）与端口级独立锁（ERL_DRV_FLAG_USE_PORT_LOCKING），后者消除多实例互锁",
+    "单次上核 pp->reds 从 1000 起步，每 I/O 回调扣 40 + 200 虚拟归约，连续 13 次（4120 >= 4000）即让出",
+    "busy_port_queue 默认 8192 B 高水位 / 4096 B 低水位（2:1 滞回），防未上核端口被 command 洪泛打穿"
+  ],
+  "note": "来源：OTP 29.2 erl_port.h / erl_port_task.h / erl_port_task.c / PortSignals.md 与 calc/10.py"
+}

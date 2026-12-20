@@ -1,0 +1,91 @@
+{
+  "type": "decision_tree",
+  "title": "按耗时、内存安全与阻塞属性逐级锁定外部扩展形态",
+  "subtitle": "先划清崩溃能否容忍的故障域红线，再按 1 ms 时长与阻塞类型选择内联或异步池",
+  "badge": "选型树",
+  "width": 1240,
+  "nodes": [
+    {
+      "id": "q_trust",
+      "kind": "question",
+      "label": "原生代码崩溃能否容忍带崩整节点？",
+      "detail": "遗留 C/C++、GPU/图形编解码或不可信闭源库？",
+      "tone": "blue"
+    },
+    {
+      "id": "q_dist",
+      "kind": "question",
+      "label": "需跨机部署或多节点直连？",
+      "detail": "同机管道 vs 分布网 ETF 协议",
+      "tone": "purple"
+    },
+    {
+      "id": "rec_port",
+      "kind": "recommend",
+      "label": "External Port (spawn_executable)",
+      "detail": "OS 管道 + {packet, 4} + 包装器防孤儿进程",
+      "tone": "green"
+    },
+    {
+      "id": "rec_cnode",
+      "kind": "recommend",
+      "label": "C Node (erl_interface)",
+      "detail": "独立节点走分布网，天然跨机容错",
+      "tone": "green"
+    },
+    {
+      "id": "q_time",
+      "kind": "question",
+      "label": "最坏 P99.9 单次耗时是否稳定 < 1 ms？",
+      "detail": "如 Rustler SortedSet 最坏 3.68 us",
+      "tone": "blue"
+    },
+    {
+      "id": "rec_norm",
+      "kind": "recommend",
+      "label": "Normal NIF（优先 Rustler）",
+      "detail": "零拷贝直跑普通核，无移交开销",
+      "tone": "green"
+    },
+    {
+      "id": "q_kind",
+      "kind": "question",
+      "label": "属于纯 CPU 计算还是外部网络/磁盘阻塞？",
+      "detail": "区分可切片计算 vs 无界等待外部响应",
+      "tone": "amber"
+    },
+    {
+      "id": "rec_dcpu",
+      "kind": "recommend",
+      "label": "Yielding NIF 或 Dirty CPU NIF",
+      "detail": "可控源码优先切片；黑盒库标 DirtyCpu 并限 +SDcpu",
+      "tone": "teal"
+    },
+    {
+      "id": "anti_dio",
+      "kind": "antipattern",
+      "label": "无超时网络 RPC 塞进 Dirty I/O",
+      "detail": "耗尽全局 DIRTY_IO_RUNQ 会连带拖死全节点文件与日志 I/O",
+      "tone": "red"
+    },
+    {
+      "id": "rec_async",
+      "kind": "recommend",
+      "label": "enif_select 或独立异步线程池 + enif_send",
+      "detail": "fd 事件走 enif_select；阻塞 SDK 放自管池发消息回投",
+      "tone": "green"
+    }
+  ],
+  "edges": [
+    { "from": "q_trust", "to": "q_dist", "label": "否（必须隔离）", "tone": "purple" },
+    { "from": "q_dist", "to": "rec_port", "label": "否（同机）", "tone": "green" },
+    { "from": "q_dist", "to": "rec_cnode", "label": "是（跨机/多连）", "tone": "green" },
+    { "from": "q_trust", "to": "q_time", "label": "是（Rust/受控C）", "tone": "blue" },
+    { "from": "q_time", "to": "rec_norm", "label": "是（< 1 ms）", "tone": "green" },
+    { "from": "q_time", "to": "q_kind", "label": "否（>= 1 ms）", "tone": "amber" },
+    { "from": "q_kind", "to": "rec_dcpu", "label": "CPU 密集", "tone": "teal" },
+    { "from": "q_kind", "to": "anti_dio", "label": "无界网络阻塞（反模式）", "tone": "red" },
+    { "from": "q_kind", "to": "rec_async", "label": "I/O / 慢 RPC（推荐）", "tone": "green" }
+  ],
+  "note": "来源：OTP 29.2 erl_nif.html、EMQX #19342、Exqlite #218、Discord (2019) 与 calc/10.py"
+}

@@ -1,0 +1,29 @@
+{
+  "type": "decision_tree",
+  "title": "生产 JIT 参数选型树：先判宿主机策略再开剖析",
+  "subtitle": "按 W^X/SELinux/RLIMIT_FSIZE 约束与剖析深度逐层收敛，避免启动中止或 /tmp 撑爆",
+  "badge": "参数选型",
+  "width": 1220,
+  "nodes": [
+    {"id": "q1", "kind": "question", "label": "宿主机是否允许 W^X 双映射（memfd 64 MiB）？"},
+    {"id": "o_wx", "kind": "recommend", "label": "默认双映射（+JMsingle false）", "detail": "分离 RX 与 RW 虚拟页，满足 W^X 与 ASLR 安全隔离", "tone": "green"},
+    {"id": "q2", "kind": "question", "label": "受限源于 RLIMIT_FSIZE 还是禁止 RWX/execmem？"},
+    {"id": "o_single", "kind": "recommend", "label": "调大 ulimit -f 或 +JMsingle true", "detail": "放宽 RLIMIT_FSIZE >= 256 MiB 保留双映射，否则切单映射", "tone": "blue"},
+    {"id": "o_emu", "kind": "recommend", "label": "切换解释器（erl -emu_flavor emu）", "detail": "SELinux/PaX 禁可执行写页或遇单架构 JIT CVE 时应急兜底", "tone": "amber"},
+    {"id": "q3", "kind": "question", "label": "Linux perf 是否需要源码行号与 perf annotate？"},
+    {"id": "o_map", "kind": "recommend", "label": "+JPperf map（含 fp）", "detail": "仅写 perf-<pid>.map（~2.1 MiB），适合常驻轻量火焰图", "tone": "teal"},
+    {"id": "o_true", "kind": "recommend", "label": "+JPperf true +JPperfdirectory <dir>", "detail": "生成 jit-<pid>.dump（~60 MiB 起），配 -k mono 与 perf inject", "tone": "purple"},
+    {"id": "warn", "kind": "antipattern", "label": "反模式：高频热升级节点长期挂 +JPperf true 写 /tmp", "detail": "jit.dump 与 perf.map 只追加不随 purge 缩容，10 轮重载可涨至 656 MiB", "tone": "red"}
+  ],
+  "edges": [
+    {"from": "q1", "to": "o_wx", "label": "是（常规生产）", "tone": "green"},
+    {"from": "q1", "to": "q2", "label": "否（启动报错/SIGXFSZ）", "tone": "amber"},
+    {"from": "q2", "to": "o_single", "label": "仅 RLIMIT_FSIZE<64M", "tone": "blue"},
+    {"from": "q2", "to": "o_emu", "label": "策略禁 execmem", "tone": "amber"},
+    {"from": "o_wx", "to": "q3", "label": "需要火焰图剖析", "tone": "teal"},
+    {"from": "q3", "to": "o_map", "label": "仅函数级火焰图", "tone": "teal"},
+    {"from": "q3", "to": "o_true", "label": "需行级 annotate", "tone": "purple"},
+    {"from": "o_true", "to": "warn", "label": "容量雷区", "tone": "red"}
+  ],
+  "note": "来源：OTP 29.2 erl_init.c、beam_jit_main.cpp、beam_jit_metadata.cpp、#11661 与 calc/08.py。"
+}

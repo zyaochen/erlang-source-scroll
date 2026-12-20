@@ -1,0 +1,62 @@
+{
+  "type": "evolution_chain",
+  "title": "BEAM 执行引擎四代演进：全量模板编译胜出",
+  "subtitle": "放弃混合模式与重型 LLVM 编译，以加载期单指令翻译实现零分派开销",
+  "badge": "演进链",
+  "width": 1220,
+  "cols": 4,
+  "steps": [
+    {
+      "era": "1989–1998",
+      "title": "JAM 与经典 BEAM 解释器",
+      "problem": "Prolog 解释器过慢；BEAM/C 难适配每进程小栈",
+      "breakthrough": "直接线程化分派（Goto）配 330 条 ops.tab 融合规则",
+      "new_pain": "间接跳转误预测与解包仍吃掉纯计算 47%–76% 周期",
+      "tone": "slate"
+    },
+    {
+      "era": "OTP R8–23",
+      "title": "HiPE 原生编译器",
+      "problem": "纯顺序计算与数值循环受困于解释器分派天花板",
+      "breakthrough": "Erlang 自举原生编译，顺序算例可提速数倍",
+      "new_pain": "解释/原生跨界切换贵、构建慢，大业务收益有限",
+      "tone": "amber"
+    },
+    {
+      "era": "2015–2019",
+      "title": "三轮 LLVM Tracing JIT",
+      "problem": "试图按热点轨迹跨指令优化，避免手工维护后端",
+      "breakthrough": "LLVM 后端能生成紧凑寄存器分配与内联机器码",
+      "new_pain": "追踪探测与 LLVM 编译过慢，热路径编完已切下一遍",
+      "tone": "red"
+    },
+    {
+      "era": "OTP 24–29",
+      "title": "BeamAsm AsmJit 模板 JIT",
+      "problem": "既要消除分派开销，又须保住热加载与零跨界成本",
+      "breakthrough": "加载期全量单指令模板编译 + 93/95 个全局共享片段",
+      "new_pain": "代码内存增约 10%，引入 W^X 双映射与双架构维护",
+      "tone": "blue"
+    }
+  ],
+  "branches": [
+    {
+      "title": "x86-64（OTP 24 起）",
+      "detail": "6 个静态 callee-save 寄存器 + 原生栈指针 RSP + 20 槽 RegisterCache",
+      "tone": "blue"
+    },
+    {
+      "title": "ARM64（OTP 25 起）",
+      "detail": "6 个硬件 X 寄存器 + 8 个 F 寄存器 + 16 槽缓存 + 26-bit Veneer 跳板",
+      "tone": "green"
+    }
+  ],
+  "sticky_notes": [
+    {
+      "title": "架构取舍（BeamAsm.md）",
+      "text": "排除 AsmJit 库本身，BeamAsm 体量与解释器相当；复用编译器寄存器分配，使运行期其余子系统几乎零改动。",
+      "tone": "amber"
+    }
+  ],
+  "note": "来源：Erlang/OTP 29.2 BeamAsm.md、The Road to the JIT（2020）与 calc/08.py。"
+}

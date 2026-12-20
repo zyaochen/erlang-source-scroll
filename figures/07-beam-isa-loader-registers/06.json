@@ -1,0 +1,73 @@
+{
+  "type": "matrix_diff",
+  "title": "解释器与 BeamAsm 融合分化：分派压缩对原生码生成",
+  "subtitle": "同一份 .beam 经不同 ops.tab 生成截然不同的内部形态：解释器削减跳转，JIT 优化机器指令",
+  "badge": "融合对照",
+  "width": 1280,
+  "name_col_title": "指令与变换维度",
+  "name_col_width": 190,
+  "columns": ["传统 BEAM 解释器 (emu)", "BeamAsm x86-64 JIT", "BeamAsm ARM64 JIT", "工程收益与取舍"],
+  "rows": [
+    {
+      "name": "ops.tab 变换规则数",
+      "subtitle": "'=>' 规则统计",
+      "badge": "规则规模",
+      "tone": "blue",
+      "cells": [
+        "334 条（最密集）",
+        "235 条（较解释器减 29.64%）",
+        "250 条（较解释器减 25.15%）",
+        "JIT 摆脱间接跳转环，砍掉纯分派合并规则"
+      ]
+    },
+    {
+      "name": "move 链与尾返回融合",
+      "subtitle": "move2_par / move3",
+      "badge": "超指令",
+      "tone": "amber",
+      "cells": [
+        "融合 move2_par/move3/move_jump/move_call/move_deallocate_return",
+        "不做纯 move2/move_jump 融合，靠 AsmJit 逐条直译 mov",
+        "保留 move_call_last 与 try_end_move_deallocate 适配 ldp/stp",
+        "解释器 3x move 分派减 66.67%，词数 9->2 减 77.78%"
+      ]
+    },
+    {
+      "name": "x(0) 缩写特化 (r)",
+      "subtitle": "involves_r 匹配",
+      "badge": "热点槽",
+      "tone": "purple",
+      "cells": [
+        "启用 TAG_r 特化（如 move_return、get_list r x x）省偏移解包",
+        "不启用 involves_r（#ifdef BEAMASM 直接匹配）",
+        "不启用 involves_r，直接将 x(0)..x(5) 常驻硬件寄存器",
+        "消除加载器二阶段重扫描，简化 JIT 模板派发"
+      ]
+    },
+    {
+      "name": "64-bit 指令字打包",
+      "subtitle": "Small Code Model",
+      "badge": "密度",
+      "tone": "teal",
+      "cells": [
+        "低 32b 存 &&lb_op，高 32b 打包双 16b 偏移（move_xx 仅 1 词）",
+        "发射可变长 x86-64 原生机器码（无解释器字表）",
+        "发射定长 32-bit ARM64 原生机器码",
+        "i_init_seq5 在解释器由 10 词压至 1 词（-90.00%）"
+      ]
+    },
+    {
+      "name": "栈槽初始化与分支表",
+      "subtitle": "init_yregs / select_val",
+      "badge": "共性优化",
+      "tone": "green",
+      "cells": [
+        "将 init_yregs 拆回 i_init_seq3..5；select_val 拆跳转表/二分",
+        "保留 init_yregs 批量清零；select_val 发射原生跳转表或二分",
+        "保留 init_yregs 成对 stp 清零；select_val 发射跳转表",
+        "两后端均在加载期将高阶控制流降维为最优分支结构"
+      ]
+    }
+  ],
+  "note": "来源：OTP 29.2 emu/ops.tab / jit/{x86,arm}/ops.tab / beam_load.c 与 calc/07.py"
+}

@@ -1,0 +1,81 @@
+{
+  "type": "log_tape",
+  "title": "双架构寄存器剖面：ARM64 多出六槽驻留 X 寄存器",
+  "subtitle": "静态保留 callee-save 寄存器承载 VM 状态；ARM64 借 31 个通用寄存器再缓存 X0–X5 与 F0–F7",
+  "badge": "寄存器剖面",
+  "width": 1220,
+  "panels": [
+    {
+      "label": "(a) x86-64 静态寄存器分配与 20 槽块内缓存（jit/x86/beam_asm.hpp）",
+      "replicas": [
+        {
+          "label": "Callee-save",
+          "role": "VM 核心指针",
+          "icon": "crown",
+          "tone": "blue",
+          "commit_idx": 6,
+          "entries": [
+            {"idx": 1, "term": 64, "cmd": "rbx:x_regs", "state": "committed"},
+            {"idx": 2, "term": 64, "cmd": "rsp:E栈顶", "state": "committed"},
+            {"idx": 3, "term": 64, "cmd": "rbp:FP/Es", "state": "committed"},
+            {"idx": 4, "term": 64, "cmd": "r12:code_ix", "state": "committed"},
+            {"idx": 5, "term": 64, "cmd": "r13:c_p", "state": "committed"},
+            {"idx": 6, "term": 32, "cmd": "r14d:FCALLS", "state": "committed"},
+            {"idx": 7, "term": 64, "cmd": "r15:HTOP", "state": "committed"}
+          ]
+        },
+        {
+          "label": "X/Y 访存",
+          "role": "内存数组+缓存",
+          "icon": "server",
+          "tone": "slate",
+          "commit_idx": 4,
+          "entries": [
+            {"idx": 1, "term": 0, "cmd": "X0..15:8b偏移", "state": "committed"},
+            {"idx": 2, "term": 1, "cmd": "aux:负8b偏移", "state": "committed"},
+            {"idx": 3, "term": 2, "cmd": "RegCache:20槽", "state": "committed"},
+            {"idx": 4, "term": 3, "cmd": "S_REDZONE:3CP", "state": "committed"}
+          ]
+        }
+      ],
+      "callout": "x86-64 仅 16 个 GPR：X 寄存器留内存 [rbx+8*i]，借 RSP 直接执行原生 call/ret，PCB 热字段偏移 <128 B 走短指令"
+    },
+    {
+      "label": "(b) ARM64 静态寄存器分配与 16 槽块内缓存（jit/arm/beam_asm.hpp）",
+      "replicas": [
+        {
+          "label": "VM 状态",
+          "role": "x19–x24 固定",
+          "icon": "crown",
+          "tone": "green",
+          "commit_idx": 6,
+          "entries": [
+            {"idx": 1, "term": 64, "cmd": "x19:sched_r", "state": "committed"},
+            {"idx": 2, "term": 64, "cmd": "x20:E栈顶", "state": "committed"},
+            {"idx": 3, "term": 64, "cmd": "x21:c_p", "state": "committed"},
+            {"idx": 4, "term": 32, "cmd": "w22:FCALLS", "state": "committed"},
+            {"idx": 5, "term": 64, "cmd": "x23:HTOP", "state": "committed"},
+            {"idx": 6, "term": 64, "cmd": "x24:code_ix", "state": "committed"},
+            {"idx": 7, "term": 64, "cmd": "sp:C运行栈", "state": "committed"}
+          ]
+        },
+        {
+          "label": "硬件 X/F",
+          "role": "6 X + 8 F",
+          "icon": "bolt",
+          "tone": "teal",
+          "commit_idx": 5,
+          "entries": [
+            {"idx": 1, "term": 0, "cmd": "x25-28:X0-3", "state": "committed"},
+            {"idx": 2, "term": 1, "cmd": "x15-16:X4-5", "state": "conflict"},
+            {"idx": 3, "term": 2, "cmd": "d8-15:F0-7", "state": "committed"},
+            {"idx": 4, "term": 3, "cmd": "x18:Apple保留", "state": "conflict"},
+            {"idx": 5, "term": 4, "cmd": "RegCache:16槽", "state": "committed"}
+          ]
+        }
+      ],
+      "callout": "ARM64 保留 OS 栈在 sp，Erlang 栈放 x20；X0–X3 跨 C 调用免保存，仅 caller-save 的 X4–X5 需按 live 数选择性回写"
+    }
+  ],
+  "note": "来源：OTP 29.2 jit/x86/beam_asm.hpp、jit/arm/beam_asm.hpp、beam_jit_main.cpp 与 erl_vm.h。"
+}

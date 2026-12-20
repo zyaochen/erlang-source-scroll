@@ -1,0 +1,71 @@
+{
+  "type": "log_tape",
+  "title": "小端位串逆序折叠：三段写入压成单次寄存器落盘",
+  "subtitle": "OTP 29 PR #10126 在 beam_jit_bsc_combine_segments 逆序拼装小端整数段，直接按原生字节序落盘",
+  "badge": "位串折叠",
+  "width": 1220,
+  "panels": [
+    {
+      "label": "(a) 大端顺序累积：<<A:16/big, B:32/big, C:16/big>> 拼入 64-bit 累加器后 bswap/rev64",
+      "replicas": [
+        {
+          "label": "源分段",
+          "role": "顺序遍历",
+          "icon": "server",
+          "tone": "slate",
+          "commit_idx": 3,
+          "entries": [
+            {"idx": 1, "term": 16, "cmd": "A:16/big", "state": "committed"},
+            {"idx": 2, "term": 32, "cmd": "B:32/big", "state": "committed"},
+            {"idx": 3, "term": 16, "cmd": "C:16/big", "state": "committed"}
+          ]
+        },
+        {
+          "label": "Acc 寄存器",
+          "role": "bsl + bor + swap",
+          "icon": "bolt",
+          "tone": "blue",
+          "commit_idx": 4,
+          "entries": [
+            {"idx": 1, "term": 16, "cmd": "Acc0 = A", "state": "committed"},
+            {"idx": 2, "term": 48, "cmd": "(Acc0<<32)|B", "state": "committed"},
+            {"idx": 3, "term": 64, "cmd": "(Acc1<<16)|C", "state": "committed"},
+            {"idx": 4, "term": 64, "cmd": "bswap+1次写", "state": "committed"}
+          ]
+        }
+      ],
+      "callout": "大端支持任意非字节对齐位宽（如 4x6-bit），但小端机最终落盘前需做一次 bswap（x86）或 rev64（ARM64）"
+    },
+    {
+      "label": "(b) OTP 29 小端逆序折叠：<<A:16/little, B:32/little, C:16/little>> 免字节交换单次落盘",
+      "replicas": [
+        {
+          "label": "逆序折叠",
+          "role": "C -> B -> A",
+          "icon": "crown",
+          "tone": "green",
+          "commit_idx": 3,
+          "entries": [
+            {"idx": 1, "term": 16, "cmd": "Acc0 = C", "state": "committed"},
+            {"idx": 2, "term": 48, "cmd": "(Acc0<<32)|B", "state": "committed"},
+            {"idx": 3, "term": 64, "cmd": "(Acc1<<16)|A", "state": "committed"}
+          ]
+        },
+        {
+          "label": "约束检查",
+          "role": "前导须字节对齐",
+          "icon": "bolt",
+          "tone": "amber",
+          "commit_idx": 3,
+          "entries": [
+            {"idx": 1, "term": 8, "cmd": "sameEndian", "state": "committed"},
+            {"idx": 2, "term": 64, "cmd": "sum <= 64b", "state": "committed"},
+            {"idx": 3, "term": 8, "cmd": "prev%8 == 0", "state": "conflict"}
+          ]
+        }
+      ],
+      "callout": "三段写入减至 1 次（-66.7% 内存写）；小端折叠要求除末段外 combinedSize % 8 == 0，不满足时拆组回退"
+    }
+  ],
+  "note": "来源：OTP 29.2 beam_jit_bs.cpp:106-253、x86/instr_bs.cpp、arm/instr_bs.cpp、PR #10126 与 calc/08.py。"
+}

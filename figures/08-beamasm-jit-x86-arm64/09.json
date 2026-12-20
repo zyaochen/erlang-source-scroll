@@ -1,0 +1,33 @@
+{
+  "type": "quorum_ring",
+  "mode": "quorum",
+  "title": "BeamAsm 故障域边界：模板缺陷只限于单架构",
+  "subtitle": "代码生成缺陷与 OS 内存策略落在各自独立圈层，回退 emu 可在分钟内切断所有 JIT 风险面",
+  "badge": "故障域隔离",
+  "width": 1160,
+  "body_height": 470,
+  "nodes": [
+    {"id": "arm", "label": "ARM64 后端", "tag": "CVE-2026-115747", "angle": -90, "tone": "red", "icon": "crash"},
+    {"id": "x86", "label": "x86-64 后端", "tag": "CVE-2026-125415", "angle": -18, "tone": "amber", "icon": "crash"},
+    {"id": "mem", "label": "W^X memfd", "tag": "#11661 / SELinux", "angle": 54, "tone": "purple", "icon": "bolt"},
+    {"id": "perf", "label": "+JPperf 元数据", "tag": "只追加不缩容", "angle": 126, "tone": "blue", "icon": "clock"},
+    {"id": "emu", "label": "解释器 emu", "tag": "零 JIT 应急逃生舱", "angle": 198, "tone": "green", "icon": "crown"}
+  ],
+  "groups": [
+    {"label": "单架构模板缺陷圈（互不影响）", "members": ["arm", "x86"], "tone": "red"},
+    {"label": "OS 内存与观测契约圈", "members": ["mem", "perf"], "tone": "purple"}
+  ],
+  "edges": [
+    {"from": "arm", "to": "emu", "label": "-emu_flavor emu 绕过", "tone": "green", "curve": -18},
+    {"from": "x86", "to": "emu", "label": "-emu_flavor emu 绕过", "tone": "green", "dashed": true, "curve": 18},
+    {"from": "perf", "to": "mem", "label": "强制单映射 RWX", "tone": "amber", "curve": 16}
+  ],
+  "side_notes": [
+    {
+      "title": "实证边界（2026）",
+      "text": "CVE-2026-115747 仅击穿 ARM64 RegisterCache；CVE-2026-125415 仅击穿 x86-64 变长位串跳过；双架构在 OTP 29.2 均已封堵，且二者均不波及 emu 解释器。",
+      "tone": "green"
+    }
+  ],
+  "note": "来源：GHSA-x527-4ww5-wwr5、GHSA-w529-g9cj-9xcv、erlang/otp#11661、#12418 与 Bugzilla #2020278。"
+}

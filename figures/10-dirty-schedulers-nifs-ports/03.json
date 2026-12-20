@@ -1,0 +1,102 @@
+{
+  "type": "state_machine",
+  "title": "协作切片 NIF 在归约耗尽时通过跳板保存上下文让出",
+  "subtitle": "enif_consume_timeslice 按 40 归约每百分点扣费，enif_schedule_nif 借 ErtsNativeFunc 续跑",
+  "badge": "状态机",
+  "width": 1220,
+  "row_height": 120,
+  "states": [
+    {
+      "id": "enter",
+      "label": "1. 进入普通 NIF",
+      "sub": "普通调度器执行 C 切片",
+      "row": 0,
+      "col": 0,
+      "tone": "blue",
+      "icon": "bolt"
+    },
+    {
+      "id": "charge",
+      "label": "2. 扣减时间片",
+      "sub": "enif_consume_timeslice(p)",
+      "row": 0,
+      "col": 1,
+      "tone": "amber",
+      "icon": "clock"
+    },
+    {
+      "id": "sched_nif",
+      "label": "3. 构造跳板让出",
+      "sub": "enif_schedule_nif + TRAP",
+      "row": 1,
+      "col": 1,
+      "tone": "purple",
+      "icon": "server"
+    },
+    {
+      "id": "runq",
+      "label": "4. 退回 Run Queue",
+      "sub": "ERTS_VBUMP_ALL_REDS",
+      "row": 1,
+      "col": 0,
+      "tone": "slate",
+      "icon": "zzz"
+    },
+    {
+      "id": "done",
+      "label": "5. 恢复 MFA 返回",
+      "sub": "execute_nif -> nfunc_restore",
+      "row": 0,
+      "col": 2,
+      "tone": "green",
+      "icon": "crown"
+    }
+  ],
+  "transitions": [
+    {
+      "from": "enter",
+      "to": "charge",
+      "label": "每批处理完成（约 100–500 us）",
+      "tone": "blue"
+    },
+    {
+      "from": "charge",
+      "to": "enter",
+      "label": "返回 0（归约未尽继续）",
+      "tone": "amber",
+      "curve": -0.35
+    },
+    {
+      "from": "charge",
+      "to": "sched_nif",
+      "label": "返回 1（REDS_LEFT == 0）",
+      "tone": "purple"
+    },
+    {
+      "from": "sched_nif",
+      "to": "runq",
+      "label": "保存 argv/pc 至 ErtsNativeFunc",
+      "tone": "slate"
+    },
+    {
+      "from": "runq",
+      "to": "enter",
+      "label": "下次上核跳 trampoline",
+      "tone": "blue",
+      "style": "dashed"
+    },
+    {
+      "from": "charge",
+      "to": "done",
+      "label": "全部计算完成返回 Eterm",
+      "tone": "green"
+    }
+  ],
+  "guards_title": "源码不变量（OTP 29.2 erl_nif.c & erl_nfunc_sched.c）",
+  "guards": [
+    "reds = ((CONTEXT_REDS + 99) / 100) * percent = 40 * percent；在 Dirty 调度器上调用恒返回 0（空操作）",
+    "ErtsNativeFunc 保存的 argv 自动纳入 erl_gc.c 根集（erts_setup_nfunc_rootset），并持 dynlib_refc 防热卸载",
+    "50 ms 任务按 250 us 切片仅需 200 片，1.5 us 往返跳板开销合计 298.5 us（仅占 0.59%）"
+  ],
+  "note": "来源：OTP 29.2 erl_nif.c:3341-3583 / erl_nfunc_sched.h & .c 与 calc/10.py"
+}

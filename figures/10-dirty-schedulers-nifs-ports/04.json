@@ -1,0 +1,124 @@
+{
+  "type": "quorum_ring",
+  "title": "三类调度器与托管线程边界隔离长阻塞与全局纪元",
+  "subtitle": "普通调度器每核独占队列并推进全局纪元；Dirty CPU/I/O 归入非托管池且各享单条全局队列",
+  "badge": "隔离边界",
+  "width": 1300,
+  "body_height": 490,
+  "mode": "quorum",
+  "center_label": "BEAM ERTS",
+  "center_sub": "Thread Progress 边界",
+  "nodes": [
+    {
+      "id": "norm1",
+      "label": "Normal #1",
+      "tag": "独占 RQ · 1 MiB 栈",
+      "x": 0.16,
+      "y": 0.24,
+      "tone": "blue",
+      "icon": "server"
+    },
+    {
+      "id": "normn",
+      "label": "Normal #N",
+      "tag": "N=CPU · medium 自旋",
+      "x": 0.16,
+      "y": 0.64,
+      "tone": "blue",
+      "icon": "server"
+    },
+    {
+      "id": "aux",
+      "label": "Aux / Poll",
+      "tag": "回收 / epoll",
+      "x": 0.36,
+      "y": 0.84,
+      "tone": "teal",
+      "icon": "clock"
+    },
+    {
+      "id": "dcpu_rq",
+      "label": "DIRTY_CPU_RUNQ",
+      "tag": "全局共享队列",
+      "x": 0.52,
+      "y": 0.16,
+      "tone": "amber",
+      "icon": "bolt"
+    },
+    {
+      "id": "dcpu_t",
+      "label": "Dirty CPU 池",
+      "tag": "+SDcpu N · 320 KiB",
+      "x": 0.86,
+      "y": 0.32,
+      "tone": "amber",
+      "icon": "server"
+    },
+    {
+      "id": "dio_rq",
+      "label": "DIRTY_IO_RUNQ",
+      "tag": "全局共享队列",
+      "x": 0.52,
+      "y": 0.60,
+      "tone": "red",
+      "icon": "bolt"
+    },
+    {
+      "id": "dio_t",
+      "label": "Dirty I/O 池",
+      "tag": "+SDio 10 · 320 KiB",
+      "x": 0.86,
+      "y": 0.78,
+      "tone": "red",
+      "icon": "server"
+    }
+  ],
+  "groups": [
+    {
+      "label": "托管线程（Managed · 推进 Thread Progress）",
+      "members": ["norm1", "normn", "aux"],
+      "tone": "blue"
+    },
+    {
+      "label": "非托管线程（Unmanaged · 允许长阻塞）",
+      "members": ["dcpu_rq", "dcpu_t", "dio_rq", "dio_t"],
+      "tone": "amber"
+    }
+  ],
+  "edges": [
+    {
+      "from": "norm1",
+      "to": "dcpu_rq",
+      "label": "DIRTY_CPU_PROC",
+      "tone": "amber",
+      "curve": -0.15
+    },
+    {
+      "from": "normn",
+      "to": "dio_rq",
+      "label": "DIRTY_IO_PROC",
+      "tone": "red",
+      "curve": 0.15
+    },
+    {
+      "from": "dcpu_rq",
+      "to": "dcpu_t",
+      "label": "出队",
+      "tone": "amber"
+    },
+    {
+      "from": "dio_rq",
+      "to": "dio_t",
+      "label": "出队",
+      "tone": "red"
+    }
+  ],
+  "side_notes": [
+    {
+      "title": "关键差异",
+      "text": "Dirty CPU 按 4 归约/us 计费；Dirty I/O 恒计 1 归约。prim_file_nif 与用户 DirtyIo NIF 共用同一全局队列。",
+      "tone": "red"
+    }
+  ],
+  "note": "来源：OTP 29.2 erl_process.h:1865-1866 / erl_process.c:8834,8884 / erl_init.c:71-73,865-867"
+}

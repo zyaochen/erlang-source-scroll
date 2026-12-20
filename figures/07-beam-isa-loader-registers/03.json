@@ -1,0 +1,65 @@
+{
+  "type": "matrix_diff",
+  "title": "X/Y/F 三组寄存器对照：生命周期、存储与硬件映射",
+  "subtitle": "BEAM 把跨调用持久状态压入进程栈帧，把短暂值留在每核数组或硬件寄存器中避免全量换出",
+  "badge": "寄存器矩阵",
+  "width": 1240,
+  "name_col_title": "寄存器族",
+  "name_col_width": 175,
+  "columns": ["容量上限", "物理位置", "跨函数调用", "GC 与换出", "x86-64 / ARM64 映射"],
+  "rows": [
+    {
+      "name": "X 寄存器",
+      "subtitle": "x(0)..x(1023)",
+      "badge": "传参/临时",
+      "tone": "blue",
+      "cells": [
+        "MAX_REG=1024 (+3 预留); 实参上限 MAX_ARG=255",
+        "每调度器 x_reg_array (8,256 B 缓存行对齐)",
+        "不保留（调用方按需转存 Y）",
+        "GC 仅扫 Live 个；切换仅拷 arity 个入 PCB",
+        "x86 rbx 指向数组；ARM64 x19 基址 + x25-28/x15-16 缓存 x(0..5)"
+      ]
+    },
+    {
+      "name": "Y 寄存器",
+      "subtitle": "y(0)..y(1023)",
+      "badge": "栈帧局部",
+      "tone": "green",
+      "cells": [
+        "单帧最多 1024 槽（受 beam_file 校验约束）",
+        "每进程私有堆栈 E 指针向上偏移",
+        "保留（直至 deallocate / trim）",
+        "须 init_yregs 清零防脏词；随进程栈常驻零拷贝",
+        "x86 原生栈 rsp（非原生 rbp）；ARM64 专用 x20"
+      ]
+    },
+    {
+      "name": "F 寄存器",
+      "subtitle": "fr(0)..fr(1023)",
+      "badge": "无装箱浮点",
+      "tone": "teal",
+      "cells": [
+        "MAX_REG=1024 个 IEEE 754 double",
+        "每调度器 f_reg_array (8,192 B)",
+        "绝不保留（仅限基本块内表达式）",
+        "不参与 GC 扫描，也不参与上下文换出",
+        "x86 经 rbx 索引内存；ARM64 d8..d15 硬件常驻 fr(0..7)"
+      ]
+    },
+    {
+      "name": "核心机器指针",
+      "subtitle": "I / CP / E / HTOP",
+      "badge": "控制骨架",
+      "tone": "purple",
+      "cells": [
+        "固定 6 个核心状态（含 FCALLS、code_ix）",
+        "执行期全锁死在 CPU 物理寄存器",
+        "CP 存返回地址（尾调用免写栈）",
+        "SWAPOUT/SWAPIN 在 BIF 与调度边界同步回 PCB",
+        "x86: r12..r15/rbx/rsp；ARM64: x19..x24/w22"
+      ]
+    }
+  ],
+  "note": "来源：OTP 29.2 erl_vm.h / erl_process.h / emu/beam_emu.c / jit/{x86,arm}/beam_asm.hpp"
+}
