@@ -9,7 +9,7 @@
 - **结论 1（逆序停、正序启靠 `children_map` 自翻转与两段式 `monitor` 关停）**：`supervisor.erl` 在 `start_children/2` 后把 `#state.children` 常驻为终止逆序，`terminate_children/2` 逆序停完自动翻回启动正序再重启 [[1]](https://github.com/erlang/otp/blob/OTP-29.2/lib/stdlib/src/supervisor.erl)。关停先 `monitor` 再 `exit(Pid, shutdown)`，配合 `unlink_flush/2` 防 `unlink(Sup)` 死锁，超时（`worker` 默认 5000 ms、`supervisor` 默认 `infinity`）降级 `kill`。8 子进程流水线 C3 崩溃时，`rest_for_one` 与 `one_for_all` 停机耗时达 `one_for_one`（150 ms）的 14.33 倍与 19.67 倍；`simple_one_for_one` 对含 5% 挂死的 1,000 动态子进程并行关停仅 5.00 s，较串行 297.50 s 快 59.5 倍。
 - **结论 2（整数秒窗口严格小于淘汰，多层 `intensity` 呈乘积放大）**：`can_restart/5` 用 `erlang:monotonic_time(second)` 并以 `Restart < Now - P` 淘汰旧记录，真实窗宽落入 `[P, P + 1)` 秒；默认 `1/5` 下间隔 5.98 s 仍可熔断，EMQX `#20579` 的 `2/10` 在 5.009/10.010/15.011 s 恰于差 10 熔断 [[27]](https://github.com/emqx/emqx/issues/20579)。$`L`$ 层树最坏放行 $`\prod(I_k + 1)`$ 次崩溃（三层 `(5,5,5)` 达 216 次），而单轮 5,200 ms 慢挂令 5 s 窗口永归零、陷无限僵尸循环。
 - **结论 3（单监督进程是隐藏序列化点，`proc_lib:sync_start` 遇大邮箱呈二次发散）**：`supervisor` 串行处理 `start_child/2`，其 `proc_lib:sync_start/2` 对无 `Ref` 的 `{ack, Pid, Return}` 做选择性接收，无法命中 OTP 24 引用标记优化 [[9]](https://github.com/erlang/otp/blob/OTP-29.2/lib/stdlib/src/proc_lib.erl)[[10]](https://github.com/erlang/otp/blob/OTP-29.2/lib/stdlib/src/gen_server.erl)。按 Discord 2026 年事故口径（10 ns/条），100 万积压令吞吐由 5,000.0 次/秒降至 98.0 次/秒、100 次/秒即发散 [[26]](https://discord.com/blog/behind-the-scenes-of-the-3-25-26-voice-outage)；16 分区 `PartitionSupervisor` 将单分区扫描降至 1/256 [[24]](https://hexdocs.pm/elixir/PartitionSupervisor.html)。
-- **结论 4（EEP 56 自动收敛与两层 `_sup_sup` 根治空壳滞留与共享预算传染）**：OTP 24 引入 `significant` 与 `auto_shutdown` 实现动态子树声明式自毁，禁配 `permanent` 与 `simple_one_for_one` [[18]](https://www.erlang.org/eeps/eep-0056)[[19]](https://github.com/erlang/otp/pull/4521)。RabbitMQ `#16652` 单一全局 `simple_one_for_one`（100/1 s）熔断连累 52 条 Quorum Queue 永久搁浅；顶层配 `restart => temporary` 托管每实例中层监督者即可跳过 `add_restart/1` 免疫熔断 [[25]](https://github.com/rabbitmq/rabbitmq-server/issues/16652)。
+- **结论 4（EEP 56 自动收敛与两层 `_sup_sup` 根治空壳滞留与共享预算传染）**：OTP 24 引入 `significant` 与 `auto_shutdown` 实现动态子树声明式自毁，禁配 `permanent` 与 `simple_one_for_one` [[18]](https://www.erlang.org/eeps/eep-0056)[[19]](https://github.com/erlang/otp/pull/4638)。RabbitMQ `#16652` 单一全局 `simple_one_for_one`（100/1 s）熔断连累 52 条 Quorum Queue 永久搁浅；顶层配 `restart => temporary` 托管每实例中层监督者即可跳过 `add_restart/1` 免疫熔断 [[25]](https://github.com/rabbitmq/rabbitmq-server/issues/16652)。
 - **结论 5（`permanent` 应用崩溃经五进程链写 Crash Dump 停节点，与 `init:stop/0` 分化）**：`application_master` 任组长并派生隐形进程 `X` 隔离启动 I/O，退出时经 `prep_stop` → 停根监督者 → `stop` → `kill_all_procs/0` 扫杀同组孤儿 [[5]](https://github.com/erlang/otp/blob/OTP-29.2/lib/kernel/src/application_master.erl)。`permanent`（及因 `shutdown` 非 `normal` 退出的 `transient`）应用崩溃令 `application_controller` 逆序停尽其余应用后退出，经 `init:terminate/3` 休眠 500 ms 调 `halt(String)` 写 `erl_crash.dump`，而 `init:stop/0` 以退出码 0 优雅退场 [[4]](https://github.com/erlang/otp/blob/OTP-29.2/lib/kernel/src/application_controller.erl)[[8]](https://github.com/erlang/otp/blob/OTP-29.2/erts/preloaded/src/init.erl)。
 
 全篇按结构、时序、成本与演进四条线索展开，串起 `#state{}` 与三进程拓扑、策略停启与停机链、爆炸半径与邮箱扫描成本，以及至 OTP 28/29 休眠与单查的四代演进。
@@ -167,7 +167,7 @@ can_restart(N, T, [Restart|Rest], Acc, NR) -> can_restart(N - 1, T, Rest, [Resta
 
 ### 3.1 EEP 56 `significant` 与 `auto_shutdown` 状态机及三条红线
 
-协议会话与分布式事务常需多个进程协作组成动态子树。OTP 24.0 经 EEP 56（PR `#4521`）引入 `auto_shutdown` 与 `significant` [[18]](https://www.erlang.org/eeps/eep-0056)[[19]](https://github.com/erlang/otp/pull/4521)：非 `permanent` 子进程不重启并由 `del_child/2` 摘除后，调用 `do_auto_shutdown/2`（`supervisor.erl:1446–1470`） [[1]](https://github.com/erlang/otp/blob/OTP-29.2/lib/stdlib/src/supervisor.erl)：
+协议会话与分布式事务常需多个进程协作组成动态子树。OTP 24.0 经 EEP 56（PR `#4638`）引入 `auto_shutdown` 与 `significant` [[18]](https://www.erlang.org/eeps/eep-0056)[[19]](https://github.com/erlang/otp/pull/4638)：非 `permanent` 子进程不重启并由 `del_child/2` 摘除后，调用 `do_auto_shutdown/2`（`supervisor.erl:1446–1470`） [[1]](https://github.com/erlang/otp/blob/OTP-29.2/lib/stdlib/src/supervisor.erl)：
 
 ```erlang
 /* lib/stdlib/src/supervisor.erl:1446-1470 (OTP 29.2) */
@@ -300,10 +300,9 @@ end
 - **现象与一手证据**：2026 年 6 月 `rabbitmq/rabbitmq-server#16652` 披露，运行 RabbitMQ 4.2.4（OTP 27.3.4.2）、承载约 564 条 `at-least-once` 死信 Quorum Queue 的 3 节点集群在成员变更期间，52 条队列永久搁浅（成员卡死 `noproc`、无 Leader，只能人工 `ra:restart_server`），普通 Quorum Queue 未受波及 [[25]](https://github.com/rabbitmq/rabbitmq-server/issues/16652)。每台存活节点 `ra_server_sup` 录得 500 条以上 `reached_max_restart_intensity`，节点唯一的 `rabbit_fifo_dlx_sup` 自身最多放弃一次。
 - **机制根因与解法**：队列升主调用 `supervisor:start_child(rabbit_fifo_dlx_sup, [QRef])`，全节点 DLX worker 共用单一全局 `simple_one_for_one`（`100/1 s`）。切主震荡时大批 worker 因 `{error, ra_command_failed}` 集中退出（1 秒超 80 次），击穿 100/1 共享预算令 `rabbit_fifo_dlx_sup` 熔断；随后各队列升主纷纷抛 `exit:{noproc, ...}`，在约 1.1 秒内连崩 3 次打穿每队列 `ra_server_sup`（`2/5 s`）而被永久放弃。该 Issue（截至 2026 年 9 月仍开启，PR `#16672` 因非技术原因未合入）指出根治方案为两层 `_sup_sup`：顶层 `simple_one_for_one` 配 `restart => temporary` 托管每队列独立 `worker_sup`，跳过 `add_restart/1` 免疫熔断。
 
-### 5.2 【公开事故】Discord 语音同步器单进程监督者同步 `start_child` 邮箱雪崩（2026）
+### 5.2 【公开事故】Discord 语音同步器单进程监督者同步 `start_child` 邮箱雪崩（2026，跨篇呼应 ERL-17 5.1）
 
-- **现象与一手证据**：2026 年 3 月 25 日 12:13–15:30 PDT，Discord 全球音视频降级超 3 小时，大量用户卡在「Awaiting Endpoint」 [[26]](https://discord.com/blog/behind-the-scenes-of-the-3-25-26-voice-outage)。Kubernetes 缩容误停 `us-east1-b` 50% 会话 Pod 切断全网 17% 活跃会话，重连洪峰冲向 15 台 Elixir/Erlang 语音同步器，进程邮箱垂直飙升、全部节点掉出 `etcd` 哈希环；`recon` 倒排 `message_queue_len` 榜首为内部连接池 `Holster.Pool` 的单一 `DynamicSupervisor`。
-- **机制根因与加固**：每条新 SFU HTTPS 连接串行穿过 `Holster.Pool` 与 `gun` 两只单进程监督者，其同步 `start_child` 选择性接收在 ~100,000 条积压下每次加 ~1 ms，涨至 1,000,000 条遇 100 次/秒到达率即永久发散；因 `etcd` 心跳共用这两只监督者，阻塞超 60 s TTL 令节点掉环，13:05 全重启在 4 分钟内再次填满。长期以 `PartitionSupervisor` 替换单一池监督者、把 `gun` 并入池内移除全局监督者，并隔离服务发现与业务出站故障域。
+- **与 ERL-17 5.1 的视角分工**：[ERL-17 第 5.1 节](./17-gen-server-statem-backpressure.md)已完整复盘 2026 年 3 月 25 日 Discord 语音集群事故（`us-east1-b` 缩容、`etcd` 60 s 续租掉环与重连风暴）[[26]](https://discord.com/blog/behind-the-scenes-of-the-3-25-26-voice-outage)；本节仅聚焦监督树拓扑视角——单进程 `Holster.Pool DynamicSupervisor` 与全局 `gun` 监督者因串行 `proc_lib:sync_start/2` 无 `Ref` 选择性接收，在 100,000 / 1,000,000 邮箱积压下分别叠加 ~1 ms / ~10 ms 延迟并在 100 次/秒派生下发散。事后改以 `PartitionSupervisor` 水平分片、将 `gun` 连接下沉至池内并拆分服务发现与出站连接池两棵独立监督树。
 
 ### 5.3 【公开事故】EMQX Replicant 因 `emqx_license_sup` 边界熔断经 `application_controller` 拖垮整节点（`emqx/emqx#20579`，2026）
 
@@ -319,7 +318,7 @@ Slogan: Kernel pid terminated (application_controller) ("{application_terminated
 
 以下为按机制构造的示意场景，数字为算例（不含真实企业，数值由复算脚本按 OTP 29.2 源码语义复算）。
 
-- **拓扑与快崩级联**：三层全 `permanent` 监督树——叶层 `S1`（`3/5 s`）、中层 `S2`（`2/30 s`）、顶层 `S3`（`1/60 s`），每层清场 400 ms、单轮崩溃重启 150 ms。`S1` 第 4 次崩溃退出耗 1,000 ms（跨度 0.45 s）；`S2` 经 3 个 `S1` 化身耗 3,400 ms（跨度 2.00 s）；`S3` 经 2 个 `S2` 化身耗 7,200 ms（7.20 s，跨度 3.40 s），累计 24 次叶进程崩溃 / 23 次重启（18 + 4 + 1）。对照全默认 `(1,1,1)` 为 8 次崩溃 / 7 次重启（2.60 s），而过度放宽的 `(5,5,5)` 飙升至 216 次崩溃 / 215 次重启（41.00 s）。
+- **拓扑与快崩级联**：三层全 `permanent` 监督树——叶层 `S1`（`3/5 s`）、中层 `S2`（`2/30 s`）、顶层 `S3`（`1/60 s`），每层清场 400 ms、单轮崩溃重启 150 ms。`S1` 第 4 次崩溃退出耗 1,000 ms（跨度 0.45 s）；`S2` 经 3 个 `S1` 化身耗 3,400 ms（跨度 2.00 s）；`S3` 经 2 个 `S2` 化身耗 7,200 ms（7.20 s，跨度 3.40 s），累计 24 次叶进程崩溃 / 23 次重启（18 + 4 + 1）。在每层清场 200 ms 的对照基准下，全默认 `(1,1,1)` 为 8 次崩溃 / 7 次重启（2.60 s；若同按 400 ms 清场则为 4.00 s），过度放宽的 `(5,5,5)` 飙升至 216 次崩溃 / 215 次重启（41.00 s；同按 400 ms 清场则为 49.60 s）。
 - **慢挂失灵**：若单轮耗 5,200 ms（5000 ms `shutdown` 超时 + 200 ms 启动），`S1` 三次间隔达 15.60 s 远超 5 s 窗口，旧记录每次均因 `Restart < Now - 5` 归零，永不向上熔断而陷无限僵尸循环；叠加 200 次/秒 `start_child`，单次 5 s 阻塞立憋 1,000 条积压滑向邮箱雪崩。
 
 ![三层熔断放大与邮箱阻塞：快崩级联对比慢挂死锁](assets/18-supervision-trees-let-it-crash/fig-09.svg)
@@ -388,7 +387,7 @@ Slogan: Kernel pid terminated (application_controller) ("{application_terminated
 
 [18] Maria Scott & Jan Uhlig. EEP 56: Automatic supervisor shutdown triggered by termination of significant children (2021) [https://www.erlang.org/eeps/eep-0056](https://www.erlang.org/eeps/eep-0056)
 
-[19] Erlang/OTP PR #4521. Implement EEP 56 (`auto_shutdown` and `significant` children in `supervisor`) (2021) [https://github.com/erlang/otp/pull/4521](https://github.com/erlang/otp/pull/4521)
+[19] Erlang/OTP PR #4638. Reference implementation for EEP 56 (`auto_shutdown` and `significant` children in `supervisor`) (2021) [https://github.com/erlang/otp/pull/4638](https://github.com/erlang/otp/pull/4638)
 
 [20] Erlang/OTP Issue #6870. Supervisor with `simple_one_for_one` strategy retains memory for `transient` children after load test (2023) [https://github.com/erlang/otp/issues/6870](https://github.com/erlang/otp/issues/6870)
 

@@ -318,9 +318,9 @@ lists:sublist(lists:reverse(lists:sort(Low)), 5).
 - **源码根因**：ERTS 分配器作者 Rickard Green 指出，只将 `ets_alloc` 的 `lmbcs` 缩至 512 KiB 却未同步缩减默认 `sbct = 512 KiB` 时，256–511 KiB 的 ETS 哈希段或大记录仍被迫落入 512 KiB 小 MBC。按前文打包复算，每块 260–320 KiB 对象独占一个 512 KiB MBC、留下 192–252 KiB 不可复用死空洞（利用率跌至 50.8%–62.5%），在 120 GiB 规模下迅速吃光整机 RAM。
 - **工程教训**：RabbitMQ 针对小消息的 `lmbcs 512` 模板不可直接套用于含大块的 `ets_alloc`；缩 `lmbcs` 需核对 `average_block_sizes` 与直方图并联动权衡 `sbct`。
 
-### 5.3 【公开事故】EMQX 6.3 升级 OTP 28 触发 `eheap_alloc` 载体迁移放大致每连接多占 59 KiB RSS（2026）
+### 5.3 【公开事故】EMQX 6.3 升级 OTP 28 触发 `eheap_alloc` 载体迁移放大致每连接多占 59 KB RSS（2026）
 
-- **事故现象**：2026 年 10 月，`emqx/emqx#19599`（合入 6.3.3 / 7.0.0）披露 6.3.2-rc.5 在 TLS 场景下平均内存比 5.8.11 高 17%–29%。对照定位到 OTP 28 运行时：同版 EMQX 5.8.11 在 OTP 28 上每条繁忙 TLS 1.3 连接比 OTP 26 多占约 59 KiB RSS，`erlang:memory/0` 活数据未涨，增量全部来自 `eheap_alloc` 驻留载体 [[28]](https://github.com/emqx/emqx/pull/19599)。
+- **事故现象**：2026 年 10 月，`emqx/emqx#19599`（合入 6.3.3 / 7.0.0）披露 6.3.2-rc.5 在 TLS 场景下平均内存比 5.8.11 高 17%–29%。对照定位到 OTP 28 运行时：同版 EMQX 5.8.11 在 OTP 28 上每条繁忙 TLS 1.3 连接比 OTP 26 多占约 59 KB RSS，`erlang:memory/0` 活数据未涨，增量全部来自 `eheap_alloc` 驻留载体 [[28]](https://github.com/emqx/emqx/pull/19599)。
 - **实测对照**：4 调度器 Docker 节点并排实测（摘自 PR `#19599`，原文单位 KB）显示关闭堆载体弃用（`+MHacul 0`）后 RSS 与 CPU 同步下降，而叠加 `+MBacul 0` 或 `+Mumadtn true` 未获额外收益：
 
 | 压测场景（4 调度器节点） | 5.8.11 基线 | 6.3.2-rc.5 默认（`acul=45%`） | 6.3.2-rc.5 + `+MHacul 0` | 相对默认降幅 |

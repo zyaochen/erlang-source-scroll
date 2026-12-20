@@ -108,7 +108,7 @@ struct ErtsMonLnkNode__ {
 
 ### 1.4 让出式退出清理 `erts_continue_exit_process()`
 
-`erl_process.c:14270-14630` 将高扇出进程退出拆成受 `ERTS_BIF_REDS_LEFT(p)` 约束的六阶段可让出状态机 [[6]](https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/beam/erl_process.c)：(1) 前置取消 BIF 定时器与移交 ETS；(2) `ERTS_CONTINUE_EXIT_LINKS` 跳过 `unlinking != 0` 节点向本地发 `OP_EXIT_LINKED`，远程非立即数暂存至 `ctxt->dist_links`；(3) `ERTS_CONTINUE_EXIT_MONITORS` 清理源端红黑树并释放独立 Alias；(4) `ERTS_CONTINUE_EXIT_LT_MONITORS` 顺序扫循环双链广播 `MONITOR_DOWN`，100,000 条本地监控按 1 归约/条切为 $`\lceil 100000 / 4000 \rceil = 25`$ 个时间片（50 ns/red 下约 5.00 ms）让出执行；(5) `ERTS_CONTINUE_EXIT_HANDLE_PROC_SIG` 调用 `erts_proc_sig_handle_exit()`（`erl_proc_sig_queue.c:7259-7454`）兜底退出窗口挤入的并发信号——新 `MONITOR`/`LINK` 回 `am_noproc`，新 `UNLINK` 依然严格回送 `UNLINK_ACK` 防对端卡死等待态；(6) `ERTS_CONTINUE_EXIT_DIST_SEND` 分片发出非立即数跨节点退出报文。
+`erl_process.c:14234-14730` 将高扇出进程退出拆成受 `ERTS_BIF_REDS_LEFT(p)` 约束的 16 态可让出状态机（`enum continue_exit_phase`）[[6]](https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/beam/erl_process.c)，容错信号相关核心步骤依次为：(1) 前置取消 BIF 定时器、移交 ETS 并摘除进程表项；(2) `ERTS_CONTINUE_EXIT_LINKS` 跳过 `unlinking != 0` 节点向本地发 `OP_EXIT_LINKED`，远程非立即数暂存至 `pectxt.dist_links`；(3) `ERTS_CONTINUE_EXIT_MONITORS` 清理源端红黑树并释放独立 Alias；(4) `ERTS_CONTINUE_EXIT_LT_MONITORS` 顺序扫循环双链广播 `MONITOR_DOWN`，100,000 条本地监控按 1 归约/条切为 $`\lceil 100000 / 4000 \rceil = 25`$ 个时间片（50 ns/red 下约 5.00 ms）让出执行；(5) `ERTS_CONTINUE_EXIT_HANDLE_PROC_SIG` 调用 `erts_proc_sig_handle_exit()`（`erl_proc_sig_queue.c:7259-7454`）兜底退出窗口挤入的并发信号——新 `MONITOR`/`LINK` 回 `am_noproc`，新 `UNLINK` 依然严格回送 `UNLINK_ACK` 防对端卡死等待态；(6) `ERTS_CONTINUE_EXIT_DIST_SEND` 续传未完的分片分布发送（`dist_state`），随后由 `ERTS_CONTINUE_EXIT_DIST_LINKS`、`ERTS_CONTINUE_EXIT_DIST_MONITORS` 与 `ERTS_CONTINUE_EXIT_DIST_PEND_SPAWN_MONITORS` 分片发出暂存的非立即数跨节点退出与监控报文。
 
 ---
 
@@ -317,7 +317,7 @@ $$
 ### 5.1 【公开事故】IBM Cloudant / Apache CouchDB 升级 OTP 24 后 Process Alias 泄漏 35 GB `fix_alloc`（`erlang/otp#6947`，2023）
 
 - **现象**：2023 年 3 月，Apache CouchDB / IBM Cloudant 维护者 Nick Vatamaniuc 报告集群从 OTP 23 升至 OTP 24 后 `fix_alloc` 内存单调爬升，运行约一个月后部分生产节点泄漏高达 35 GB [[21]](https://github.com/erlang/otp/issues/6947)。在一台已泄漏逾 20 GB 的线上节点上，`recon_alloc:memory(allocated_types, current)` 录得 `fix_alloc = 24,744,067,072` 字节，按内部标签拆解其中 `nsched_pid_ref_entry` 单项即占 14,674 MB，超过 `proc`（1,981 MB）、`monitor`（461 MB）与 `link`（259 MB）之和的五倍。
-- **根因与修复**：OTP 24–25 为兼容不支持 5 词引用（`DFLAG_V4_NC`）的 OTP 23 节点，在 ERTS 维护了一张全局别名表（`nsched_pid_ref_entry`）；进程携带未注销的活跃别名退出时漏掉了清理该全局表项。次日合入 PR `#6953`（`OTP-18496`，OTP 24.3.4.10 / 25.3）修补退出清理路径，复现内存稳在 87–115 MB [[22]](https://github.com/erlang/otp/pull/6953)；随后 OTP 26 借 PR `#6072` 强制 `DFLAG_V4_NC` 与 PR `#6073`（`OTP-18141`）整张删掉全局别名表，将别名全部收归进程红黑树 `ERTS_P_MONITORS`，在架构上清零此类泄漏 [[24]](https://github.com/erlang/otp/pull/6073)。
+- **根因与修复**：OTP 24–25 为兼容不支持版本 4 节点容器类型（`DFLAG_V4_NC`，即最多携带 5 个 32-bit 整数标识的扩展引用，在 64-bit 堆上为 4 词 `ErtsPRefThing`）的 OTP 23 节点，在 ERTS 维护了一张全局别名表（`nsched_pid_ref_entry`）；进程携带未注销的活跃别名退出时漏掉了清理该全局表项。次日合入 PR `#6953`（`OTP-18496`，OTP 24.3.4.10 / 25.3）修补退出清理路径，复现内存稳在 87–115 MB [[22]](https://github.com/erlang/otp/pull/6953)；随后 OTP 26 借 PR `#6072` 强制 `DFLAG_V4_NC` 与 PR `#6073`（`OTP-18141`）整张删掉全局别名表，将别名全部收归进程红黑树 `ERTS_P_MONITORS`，在架构上清零此类泄漏 [[24]](https://github.com/erlang/otp/pull/6073)。
 
 ### 5.2 【公开事故】OTP 24 `{alias, reply_demonitor}` 叠加 `demonitor([flush])` 泄漏 `'DOWN'` 与 VM 硬崩（`erlang/otp#5310`，2021）
 

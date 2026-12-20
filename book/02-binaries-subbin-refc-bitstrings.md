@@ -253,7 +253,7 @@ $$
 
 ### 3.4 可写二进制专属 `wrt_bins` 链表与三档惰性收缩
 
-可写二进制单独挂入 `p->wrt_bins`。即便 Minor GC，`sweep_off_heap()`（`erl_gc.c:3159–3288`）也全量扫描 `wrt_bins`：已钉死（`intern.flags == 0`）的迁回常规 MSO；未钉死的按 `BIN_FLAG_ACTIVE_WRITER` 与非活跃候选数分档缩容（可省 `>= 8 B` 时 `erts_bin_realloc()`）：有活跃写者时全部非活跃块压至 0% 富余；无活跃写者时候选 `<= 1`（`LEAVE_MUCH_LIMIT`）留 20%、2–10（`LEAVE_LIMIT`）留 10%、`> 10` 压回 0%。
+可写二进制单独挂入 `p->wrt_bins`。即便 Minor GC，`sweep_off_heap()`（`erl_gc.c:3159–3288`）也全量扫描 `wrt_bins`：已钉死（`intern.flags == 0`）的迁回常规 MSO；未钉死的按 `BIN_FLAG_ACTIVE_WRITER` 与非活跃候选数分档缩容（可省 `>= 8 B` 时 `erts_bin_realloc()`）：有活跃写者时全部非活跃块压至 0% 富余；无活跃写者时候选 `<= 1`（`ERTS_INACT_WR_PB_LEAVE_MUCH_LIMIT`）留 20%、2–10（`ERTS_INACT_WR_PB_LEAVE_LIMIT`）留 10%、`> 10` 压回 0%。
 
 ![可写二进制生命周期：独占原地追加到共享前自动钉死](assets/02-binaries-subbin-refc-bitstrings/fig-06.svg)
 
@@ -393,7 +393,7 @@ OTP 26 在 BeamAsm 中把连续固定大端段合入 64-bit 寄存器，令 `bas
 - [ ] **核查 `binary_alloc` 载体利用率**：跑 `recon_alloc:memory(usage, current)` 与 `recon_alloc:fragmentation(current)`。阈值：OS RSS 远超 `erlang:memory(total)` 且载体利用率 `< 50%` 时，按分配器策略调 `+MBas`（`aobf`/`ageffcbf`）与 `+MBsbct`。
 - [ ] **为热路径解析模块开 `+bin_opt_info` CI 门禁**：跑 `erlc +bin_opt_info`。阈值：核心循环存在预期外 `NOT OPTIMIZED` 即阻断合入，消除参数逃逸、元组透传与前置兜底子句。
 - [ ] **审计拼接循环消除 $`O(N^2)`$ 退化**：检索头插 `<<..., Acc/binary>>` 与保留旧 `Acc` 别名。处置：I/O 写出保持 `iolist` 交内核 `writev`；确需连续 Binary 则保持单变量独占尾部追加命中 `private_append`。
-- [ ] **升级 OTP 27+ 前后用 `msacc` 排小包虚拟堆抖动**：跑 `msacc:start(5000), msacc:print()` 与 `process_info(Pid, garbage_collection)`。阈值：高频转发 65 B–512 B 消息若 `gc > 5%` 且吞吐回退，逐档上调 `+hmbs`（如 46,422 → 121,393 / 317,811 词）复测。
+- [ ] **升级 OTP 27+ 前后用 `msacc` 排小包虚拟堆抖动**：跑 `msacc:start(5000), msacc:print()` 与 `process_info(Pid, garbage_collection)`。阈值：高频转发 65 B–512 B 消息若 `gc > 5%` 且吞吐回退，逐档上调 `+hmbs`（如 46,422 → 75,113 → 121,536 / 318,187 词）复测。
 - [ ] **为不可信输入解析进程开 `include_shared_binaries` 熔断**：在外部上传、JSON/压缩解析短寿进程配 `max_heap_size` 含 `include_shared_binaries => true`（或 `+hmaxib true`）。阈值：按单请求可接受堆外载荷（如 64 MiB = 8,388,608 词）设限。
 - [ ] **核查送入 `crypto`/`re`/`zlib` 与 NIF 的切片字节对齐性**：确认起始位偏移为 8 的倍数，避开 `erts_get_aligned_binary_bytes_extra()` 的 `temp_alloc` 移位拷贝；高频非对齐切片入口处调一次 `binary:copy/1` 后复用。
 - [ ] **按 OTP 29 小端 JIT 规则组织协议编解码**：将相邻固定宽小端整数字段（除末段外为 8-bit 倍数且组内 `<= 64 bits`）写在同个位语法表达式内，充分命中 PR `#10126` 单寄存器逆序累加与窗口融合。

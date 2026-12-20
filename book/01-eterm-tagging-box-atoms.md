@@ -151,7 +151,7 @@ Atom 立即数在三类操作中呈现鲜明速度分层：
 
 1. **相等比较（`==` / `=:=`）**：同一字符串全节点对应唯一索引，单周期 64-bit 寄存器 `cmp`，与文本长度（2 B 或 1,020 B）无关。
 2. **字典序比较与 `ord0` 加速**：`atom_alloc()`（`atom.c:173–184`）预计算名称前 3 字节与第 4 字节高 7 位存入 31-bit 非负整型 `ord0`（留出符号位防减法溢出） [[6]](https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/beam/atom.c)；`erts_cmp_atoms()`（`erl_utils.h:193–220`）先做 `aa->ord0 - bb->ord0`，仅前 31 位相等才回退 `sys_memcmp`；Flatmap 内部键排序 `erts_cmp_flatmap_keys()` 甚至直接算 `key_a - key_b` 免查表。
-3. **内部散列 vs 便携散列**：`erl_term_hashing.h` 分离了内部散列（`erts_internal_hash`、`erts_map_hash`）与跨版本兼容的便携散列（`make_hash2` / `erlang:phash2/1`） [[3]](https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/beam/erl_term_hashing.h)。`erl_term_hashing.c:973–988` 中 `make_hash2()` 遇 Atom 直接返回表项缓存的 `slot.bucket.hvalue`，遇超 28 位 Small Int 切入多字节分支保证 32/64-bit 算值一致，遇本地 PID 仅散列低 15 位保持历史兼容 [[4]](https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/beam/erl_term_hashing.c)。
+3. **内部散列 vs 便携散列**：`erl_term_hashing.h` 分离了内部散列（`erts_internal_hash`、`erts_map_hash`）与跨版本兼容的便携散列（`make_hash2` / `erlang:phash2/1`） [[3]](https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/beam/erl_term_hashing.h)。`erl_term_hashing.c:973–994` 中 `make_hash2()` 快路径遇 Atom 直接返回表项缓存的 `slot.bucket.hvalue`，遇超 28 位 Small Int 切入多字节分支保证 32/64-bit 算值一致；主循环遇本地 PID 仅散列低 15 位（`erl_term_hashing.c:1465`）保持历史兼容 [[4]](https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/beam/erl_term_hashing.c)。
 
 ---
 
@@ -295,7 +295,7 @@ if (ix >= t->limit) {
 
 - **涉事项目与编号**：RabbitMQ Server 管理插件（涵盖 4.0.x / 4.1.x / 4.2.x），包括 `CVE-2026-67229` / `GHSA-ggrw-qm45-hwpv`（vhost 元数据导入）与 `CVE-2026-67226` / `GHSA-34c7-r8w9-5wv8`（`PUT /api/users` 标签列表，CVSS 4.0 评分 6.9） [[27]](https://github.com/rabbitmq/rabbitmq-server/security/advisories/GHSA-ggrw-qm45-hwpv)[[28]](https://github.com/rabbitmq/rabbitmq-server/security/advisories/GHSA-34c7-r8w9-5wv8)。
 - **故障机理与单包威力**：`add_vhost/2` 导入 `POST /api/definitions` 的 vhost `metadata` 时调用了基于 `binary_to_atom/2` 的 `rabbit_data_coercion:atomize_keys/1`；`set_tags/2` 处理 `PUT /api/users` 时对 `tags` 列表映射 `to_atom/1`。Management API 默认请求体上限 20 MB，一份约 15 MB JSON 即可在 `metadata` 中塞入约 100 万短键（`{"k0000001":1,...}`），单次请求即触顶 `atom_limit` 硬中止；20 MB 请求体在 `tags` 列表更可装入 300–400 万短标签。
-- **影响与修复**：RabbitMQ 在 4.2.6 / 4.3.0（及 3.13.15 / 4.0.20 / 4.1.11）与 4.2.7（及 4.0.22 / 4.1.14）修复上述漏洞。教训在于：批量 JSON 接口 QPS = 1 即可在单包内携带百万唯一键，权限控制与限流无法替代 Binary 键与键数上限。
+- **影响与修复**：RabbitMQ 分别在 4.2.6（及 3.13.15 / 4.0.20 / 4.1.11）修复 `CVE-2026-67229`，并在 4.2.7 / 4.3.1（公告正文亦注明 4.0.22 / 4.1.14）修复 `CVE-2026-67226`。教训在于：批量 JSON 接口 QPS = 1 即可在单包内携带百万唯一键，权限控制与限流无法替代 Binary 键与键数上限。
 
 ### 5.3 【公开事故】Erlang/OTP `inets` ESI 头部前缀自馈放大：绕过「已存在 Atom」检查打满全表（2026）
 
@@ -342,7 +342,7 @@ $$
 - [ ] **检查项 4（CI 静态扫描动态 Atom 原语）**：全仓扫描 `list_to_atom`、`binary_to_atom`、`String.to_atom`、`Module.concat`、`:"#{...}"` 与 `keys: :atoms`（Elixir 启 `Credo.Check.Warning.UnsafeToAtom`），要求保留点均附封闭集合证明。
 - [ ] **检查项 5（排查「存在性校验 + 拼接」自馈链路）**：审计全部 `*_to_existing_atom` 上下文，确认返回值不再拼接前后缀后传入 `*_to_atom`（杜绝 `CVE-2026-116382` 模式），发现即改白名单 Map 或 Binary。
 - [ ] **检查项 6（审计 `binary_to_term` 与 `file:consult` 边界）**：面向网络、Cookie、Webhook 或上传文件的反序列化停止裸调 `binary_to_term/1`；即便带 `[safe]` 亦需前置 AEAD/HMAC 验签或迁移至 JSON/Protobuf。
-- [ ] **检查项 7（核验 2026 年高危依赖补丁版本）**：确认 Erlang/OTP 升级至 29.1.3+ / 28.5.0.9+ / 27.3.4.20+、`plug_cowboy` 升级至 2.8.1+、RabbitMQ 升级至 4.2.7+ / 4.3.0+。
+- [ ] **检查项 7（核验 2026 年高危依赖补丁版本）**：确认 Erlang/OTP 升级至 29.1.3+ / 28.5.0.9+ / 27.3.4.20+、`plug_cowboy` 升级至 2.8.1+、RabbitMQ 升级至 4.2.7+ / 4.3.1+。
 - [ ] **检查项 8（监控 `atom_used` 内存异常爬升）**：执行 `erlang:memory([atom, atom_used])` 对比基线；默认上限下若 `atom_used` 超 40 MiB 且持续上涨，排查超长 UTF-8 动态 Atom（OTP 28+ 单条可达 1,020 B）或大量瞬态节点名。
 - [ ] **检查项 9（抽检 64-bit 业务整数 Bignum 装箱率）**：对热点进程与 ETS 样本跑 `erts_debug:flat_size/1`，核查 Snowflake ID、纳秒时间戳与 64-bit 哈希是否超过 576,460,752,303,423,487（$`2^{59}-1`$）；超大规模缓存可改相对微秒偏移或 8 B Binary 消除 3.00x 膨胀。
 - [ ] **检查项 10（核查 `literal_test` 模式与大常量共享）**：执行 `erlang:system_info(literal_test)` 确认 64-bit 生产节点处于 `range` 模式，并用 `erts_debug:same/2` 验证大型只读配置已落入字面量区而非进程堆反复复制。

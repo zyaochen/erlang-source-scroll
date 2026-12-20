@@ -89,11 +89,11 @@ struct ErtsRunQueue_ {
 
 ### 1.3 32-bit 原子状态机 `p->state`：延迟剔除与代理进程 `proxy_p`
 
-早期 SMP 将进程状态分散在 5 个 32-bit 字段和 1 个指针字段里，统一受 `status` 锁保护；唤醒或跨核迁移需同时持有进程锁与双队列锁，空闲核扎堆窃取时锁争用严重 [[14]](https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/internal_doc/ProcessManagementOptimizations.md)。OTP 将所有调度决策状态压进单个 32-bit 原子字 `p->state`（`erl_process.h:1231–1304`）：
+早期 SMP 将进程状态分散在 5 个 32-bit 字段和 1 个指针字段里，统一受 `status` 锁保护；唤醒或跨核迁移需同时持有进程锁与双队列锁，空闲核扎堆窃取时锁争用严重 [[14]](https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/internal_doc/ProcessManagementOptimizations.md)。OTP 将所有调度决策状态压进单个 32-bit 原子字 `p->state`（`erl_process.h:1231–1311`）：
 
 - **低 6 位（3 组 2-bit 优先级）**：`ACT_PRIO`（当前生效优先级，可因系统任务临时抬升）、`USR_PRIO`（用户设定优先级）与 `PRQ_PRIO`（实际所在队列优先级）。
 - **第 6–9 位（4-bit 队列掩码）**：`ERTS_PSFLG_IN_PRQ_MAX`/`HIGH`/`NORMAL`/`LOW`，标记进程正位于哪些优先级队列。
-- **第 10–17 位（核心标志）**：`FREE`、`EXITING`、`MSG_SIG_IN_Q`、`ACTIVE`、`IN_RUNQ`、`RUNNING`、`SUSPENDED`、`GC` 与 `SYS_TASKS`/`ACTIVE_SYS`。
+- **第 10–20 位（核心标志）**：`FREE`、`EXITING`、`MSG_SIG_IN_Q`、`ACTIVE`、`IN_RUNQ`、`RUNNING`、`SUSPENDED`、`GC`（第 10–17 位）及 `SYS_TASKS`、`NMSG_SIG_IN_Q`、`ACTIVE_SYS`（第 18–20 位）。
 
 ![进程原子状态流转：延迟剔除与代理槽消除双锁争用](assets/09-scheduler-reductions-preemption/fig-02.svg)
 
@@ -350,7 +350,7 @@ DTrace 证实调度器崩塌期间真实执行 `MD5_Update()` 的核心数与 `s
 }
 ```
 
-普通调度器需先累积执行超过 `2 * CONTEXT_REDS`（8,000 归约）才触发一次 `erts_check_io()`。在收发平衡的高频消息转发负载下，可读事件未能被即时拉出，形成「事件滞留 → 调度器缺活 → CPU 反降而延迟走高 → 吞吐折半」的工作饥饿。
+所有普通调度器共享的全局原子计数 `function_calls` 需先累积超过 `2 * CONTEXT_REDS`（8,000 归约）才触发一次 `erts_check_io()`。在收发平衡的高频消息转发负载下，可读事件未能被即时拉出，形成「事件滞留 → 调度器缺活 → CPU 反降而延迟走高 → 吞吐折半」的工作饥饿。
 
 - **修复与启示**：关闭调度器轮询后吞吐恢复基线；2022 年 4 月 PR `#5809`（合入 OTP 25）新增 `+IOs false` 开关（默认 `true`），允许高吞吐网络服务将读事件轮询交回专用 poll 线程 [[24]](https://github.com/erlang/otp/pull/5809)。
 
@@ -368,7 +368,7 @@ Erlang/OTP 26 [erts-14.2.4] [source] [64-bit] [smp:8:1] [ds:8:1:10] [async-threa
 
 原本获批 2 核配额的容器被迫退化为单普通调度器 + 单 Dirty CPU 调度器串行执行，直接引发生产故障 [[25]](https://github.com/erlang/otp/issues/8450)。
 
-- **根因与修复**：OTP 维护者 Lukas Larsson 确认这是此前修复 cgroup quota 的 PR `#8259` 引入的回归，随后通过 PR `#8380` 在 OTP 25.3.2.12 与 26.2.5 修复并验证恢复 `[smp:8:2]` [[26]](https://github.com/erlang/otp/pull/8380)。这提醒容器化部署应在启动自检中显式断言 `schedulers_online` 与预期核数一致，必要时以 `+S N:N` 显式锁定。
+- **根因与修复**：OTP 维护者 Lukas Larsson 确认这是此前修复 cgroup quota 的 PR `#8259` 引入的回归，该问题已在 Issue 提出前经 PR `#8380` 合入并在 OTP 25.3.2.12 与 26.2.5 中修复（验证恢复 `[smp:8:2]`） [[26]](https://github.com/erlang/otp/pull/8380)。这提醒容器化部署应在启动自检中显式断言 `schedulers_online` 与预期核数一致，必要时以 `+S N:N` 显式锁定。
 
 ### 5.4 【示意】16 核节点高优先级滥用与 Run Queue 失衡的尾延迟算例
 

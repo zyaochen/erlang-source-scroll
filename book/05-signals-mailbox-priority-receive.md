@@ -120,7 +120,7 @@ erts_proc_sig_receive_helper(c_p, fcalls, ...)
 
 ### 2.1 发送方的三条内存分配路径与 64 词/归约拷贝扣费
 
-跨进程消息发送需将 Term 深拷贝到接收方内存（大于 64 B 的 Refc Binary 仅增引用计数并拷贝 `ProcBin` 壳，字面量区共享只读指针，详见相邻篇 ERL-01 与 ERL-02）。`erts_send_message()`（`erl_message.c:698–887`）根据发送关系与接收方标志分流至一条特例与三条分配路径 [[4]](https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/beam/erl_message.c)：
+跨进程消息发送需将 Term 深拷贝到接收方内存（大于 64 B 的 Refc Binary 仅增引用计数并拷贝 `ErlSubBits` + `BinRef` 壳，字面量区共享只读指针，详见相邻篇 ERL-01 与 ERL-02）。`erts_send_message()`（`erl_message.c:698–887`）根据发送关系与接收方标志分流至一条特例与三条分配路径 [[4]](https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/beam/erl_message.c)：
 
 - **自发自收免拷贝**：当 `receiver == sender` 且未开 `ERTS_PSFLG_OFF_HEAP_MSGQ`（无顺序追踪）时，`erl_message.c:824–833` 仅分配 0 词外壳并置 `msize = 0`，原指针直接入队；开启 `off_heap` 后自发自收仍需拷贝至独立堆外块以守住「堆外邮箱零主堆指针」不变量。
 - **`on_heap` 主堆直写（OTP 29.2 默认）**：`erl_process.c:132` 将默认值设为 `SPO_ON_HEAP_MSGQ` [[6]](https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/beam/erl_process.c)。`erts_try_alloc_message_on_heap()`（`erl_message.c:622–691`）先非阻塞 `trylock` 接收方 `MAIN` 锁；成功且主堆余量 `HEAP_LIMIT(pp) - HEAP_TOP(pp) > sz` 时直接推进 `HEAP_TOP` 写入接收方年轻代主堆，仅挂轻量 `ErtsMessageRef`（`attached = NULL`）。
@@ -228,7 +228,7 @@ $$
 
 对「创建唯一 `Ref` → 发请求 → `receive` 等含 `Ref` 回复」模式，凡在 `Ref` 诞生前已躺入邮箱的消息绝不可能包含该 `Ref` [[13]](https://github.com/erlang/otp/blob/OTP-29.2/lib/compiler/src/beam_ssa_recv.erl)[[18]](https://www.erlang.org/doc/system/eff_guide_processes.html)。OTP 24 重写了模块级 SSA 优化遍 `beam_ssa_recv.erl`，OTP 26（PR `#6739`）更扩展到跨函数返回引用（如 `gen:send_request/3` + `gen:wait_response/2`） [[25]](https://github.com/erlang/otp/pull/6739)。
 
-查看 `beam_ssa_recv.erl:358–396`，OTP 29.2 识别五类引用来源（`make_ref/0`、`monitor/2..3`、`alias/0..1`、`spawn_monitor/1..4` 元组第 1 槽、`spawn_request/1..5`），并覆盖 `demonitor(MRef, [flush])`。当 `receive` 全部子句匹配同一可达 `Ref` 时，编译器织入四条指令（`jit/x86/instr_msg.cpp:35–80`）：
+查看 `beam_ssa_recv.erl:358–417`，OTP 29.2 识别五类引用来源（`make_ref/0`、`monitor/2..3`、`alias/0..1`、`spawn_monitor/1..4` 返回元组 `{Pid, Ref}` 的第 2 元素即 SSA 0-based 索引 1、`spawn_request/1..5`），并覆盖 `demonitor(MRef, [flush])`。当 `receive` 全部子句匹配同一可达 `Ref` 时，编译器织入四条指令（`jit/x86/instr_msg.cpp:35–80`）：
 
 ```text
 1. M = recv_marker_reserve()      % erts_msgq_recv_marker_insert: 拉外队，非空则队尾插标记

@@ -100,7 +100,7 @@ $$
 | 平台类别 | 判定路径 | 原理与开销 | 容量与边界 |
 |---|---|---|---|
 | 64-bit Unix | `erts_is_in_literal_range()`（`erl_alloc.h:345`） | `mmap` 预约 `ERTS_LITERAL_VIRTUAL_AREA_SIZE`（默认 1 GiB，`erl_mmap.h:99`） [[11]](https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/sys/common/erl_mmap.h)，单次无符号区间比较 | 未触碰页不占 RAM；超 1 GiB 用 `+MIscs <MB>` 扩容 [[18]](https://www.erlang.org/doc/apps/erts/erl_cmd.html) |
-| 32-bit 平台 | `erts_is_in_literal_range()`（`erl_alloc.h:339`） | 按需申请 256 KiB 对齐段，以 256 词位图 `erts_literal_vspace_map` 查表 | 1 次位移 + 1 次读表，不挤占 4 GiB 虚址 |
+| 32-bit 平台 | `erts_is_in_literal_range()`（`erl_alloc.h:339`） | 按需申请 256 KiB 对齐段，以 512 词位图 `erts_literal_vspace_map` 查表 | 1 次位移 + 1 次读表，不挤占 4 GiB 虚址 |
 | 64-bit Windows / Debug | `is_literal_ptr(tptr)`（`erl_term.h:58`） | 复用指针低 3 位 `TAG_LITERAL_PTR = 0x4`，单条位测试识别 | 零访存，常规 64-bit Unix 留作保留位 |
 
 `ErtsInYoungGen()` 用按位与 `&` 连接 `!erts_is_literal` 与 `!ErtsInArea` 减少分支误预测。模块 Purge 或 `persistent_term` 释放旧字面量块时，ERTS 对仍持有引用的进程派发 `erts_garbage_collect_literals()`（`erl_gc.c:1145–1403`）：Fullsweep 后新开老年代调用 `sweep_literals_to_old_heap()` 将引用字面量深拷贝回私有老年代并过户堆外引用，再释放旧区（见 ERL-15、ERL-19）。

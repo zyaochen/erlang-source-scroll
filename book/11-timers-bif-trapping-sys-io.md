@@ -66,7 +66,7 @@ struct ErtsTimerWheel_ {
 
 ![每调度器双层时间轮剖面：近轮一毫秒与远轮八秒分级](assets/11-timers-bif-trapping-sys-io/fig-02.svg)
 
-### 1.2 `erts_bump_timers()` 预算让出、向下取整与 `+C multi_time_warp`
+### 1.2 `erts_bump_timers()` 预算让出、向上取整与 `+C multi_time_warp`
 
 当万级连接心跳对齐到同一毫秒槽位时，`erts_bump_timers()`（`time.c:221–225, 783–915`）用固定预算制止单核卡死：每轮初始化 `ERTS_TWHEEL_BUMP_YIELD_LIMIT = 10,000`（调试版 500），扫 1 空槽扣 1（`COST_SLOT`）、远轮迁近轮 1 项扣 5（`COST_SLOT_MOVE`）、执行 1 次超时回调扣 100（`COST_TIMEOUT`）。推进前先把 `scnt` 复制到 `bump_scnt` 快照（隔离回调期间新插定时器），再将当前槽链表整体摘至 `tiw->sentinel`；预算归零时记下 `yield_slot` 与 `yield_slots_left` 退回 `erts_schedule()`，让就绪进程插空运行。据此核算，单次推进至多触发 100 个定时器回调、或迁移 2,000 项、或掠过 10,000 空槽；留在 `sentinel` 里的节点仍处双向循环链中，让出窗口内取消照样 $`O(1)`$ 摘链。
 
@@ -185,7 +185,7 @@ return erts_ycf_trap_driver_trap_helper(p, bif_args, nr_of_arguments,
 
 外部 I/O 事件由分发层 `erl_check_io.c` 与多路复用层 `erl_poll.c` 送入运行时 [[16]](https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/internal_doc/CheckIO.md)[[17]](https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/sys/common/erl_check_io.c)[[18]](https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/sys/common/erl_poll.c)。Unix 默认启用内核轮询（Linux `epoll`、macOS/BSD `kqueue`），任意调度器线程可并发调 `erts_poll_control()` 改监听集而不唤醒 Poll 线程；不支持内核轮询的 FD 落入 Aux 线程维护的 Fallback `poll`/`select` 集合。Windows 受 `WaitForMultipleObjects` 64 句柄上限约束，按峰值动态扩建线程池且永不收缩（1,000 峰值句柄常驻 16 线程）。
 
-为消除多线程惊群，`erl_poll.c` 在 Linux 设 `EPOLLONESHOT`（line 773）、在 BSD/macOS 设 `EV_ONESHOT`（line 957），FD 就绪即自动撤防；单轮 `erts_poll_wait()` 至多取回 `ERTS_CHECK_IO_POLL_RES_LEN = 512` 事件，状态表持细粒度锁 `fd_mtx(fd)`。Linux 下 `erl_poll.c:533–585` 另挂 `CLOCK_MONOTONIC` 的 `timerfd` 实现亚毫秒唤醒（休眠前 `timerfd_settime()` 设点、唤醒后 `timerfd_clear()` 归零）。正常负载下该双调用开销极低，但高频微定时叠加低业务负载会放大内核态占比：2026 年 2 月 `erlang/otp#10681` 报告 30 余个帧同步游戏节点（33–44 ms `send_after`）锁死 100% CPU，VTune 显示 `timerfd_settime` 占 48.5%、`epoll_wait` 占 23.5%、`check_fd_events` 占 7.7%；同案 `strace` 还抓到已失联（`enotconn`）的 `fd=153` 未关闭导致 `epoll_wait` 持续报 `EPOLLERR|EPOLLHUP` 空转打满 CPU [[30]](https://github.com/erlang/otp/issues/10681)。
+为消除多线程惊群，`erl_poll.c` 在 Linux 设 `EPOLLONESHOT`（line 773）、在 BSD/macOS 设 `EV_ONESHOT`（line 957），FD 就绪即自动撤防；单轮 `erts_poll_wait()` 至多取回 `ERTS_CHECK_IO_POLL_RES_LEN = 512` 事件，状态表持细粒度锁 `fd_mtx(fd)`。Linux 下 `erl_poll.c:533–585` 另挂 `CLOCK_MONOTONIC` 的 `timerfd` 实现亚毫秒唤醒（休眠前 `timerfd_settime()` 设点、唤醒后 `timerfd_clear()` 归零）。正常负载下该双调用开销极低，但高频微定时叠加低业务负载会放大内核态占比：2026 年 2 月 `erlang/otp#10681` 报告 30 余个帧同步游戏节点（33–44 ms `send_after`）中有 3 个节点锁死 100% CPU，VTune 显示 `timerfd_settime` 占 48.5%、`epoll_wait` 占 23.5%、`check_fd_events` 占 7.7%；同案 `strace` 还抓到已失联（`enotconn`）的 `fd=153` 未关闭导致 `epoll_wait` 持续报 `EPOLLERR|EPOLLHUP` 空转打满 CPU [[30]](https://github.com/erlang/otp/issues/10681)。
 
 ### 3.2 `+IOt` / `+IOp` / `+IOs` 调优权衡与 `+A` 历史退场
 

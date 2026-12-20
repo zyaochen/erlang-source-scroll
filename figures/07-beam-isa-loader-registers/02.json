@@ -6,7 +6,7 @@
   "width": 1200,
   "panels": [
     {
-      "label": "(a) 每调度器独占 ErtsSchedulerRegisters（x86-64 rbx / ARM64 x19 锚定 x_reg_array 基址）",
+      "label": "(a) 每调度器独占 ErtsSchedulerRegisters（x86-64 rbx 锚定 x_reg_array / ARM64 x19 锚定结构体首址）",
       "replicas": [
         {
           "label": "aux_regs (负偏移)",

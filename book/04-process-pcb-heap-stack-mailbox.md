@@ -82,7 +82,7 @@ PCB 压稳在 94 词（752 B）依托三项取舍：`htop`/`stop` 与 `freason`/
 
 ### 1.4 Off-heap MSO、Process Dictionary 线性哈希与 `erts_process_memory` 口径
 
-- **堆外清单 `p->off_heap`（MSO）**：串起堆上所有超过 64 B 的 `BinRef` 与外部 Fun 并累加 `overhead`；当 `overhead > bin_vheap_sz` 强制 GC 递减死对象引用计数，防 `binary_alloc` 泄漏（见 ERL-02、ERL-12）。
+- **堆外清单 `p->off_heap`（MSO）**：串起堆上所有超过 64 B 的 `BinRef`、Magic Ref（`ErtsMRefThing`）与跨节点 `ExternalThing`（其中 `BinRef` 与 Magic Ref 累加 `overhead`）；当 `overhead > bin_vheap_sz` 强制 GC 递减死对象引用计数，防 `binary_alloc` 泄漏（见 ERL-02、ERL-12）。
 - **进程字典 `p->dictionary`（`ProcDict`）**：位于 `erl_process_dict.c`，桶数组经 `std_alloc` 落在堆外，默认 8 槽位（`erts_pd_initial_size = 8`，`+hpds` 可调），首次写入即分配 `PD_SZ2BYTES(8) = 88` B（11 词） [[5]](https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/beam/erl_process_dict.c)。三处细节影响线上：① `proc_lib.erl:313–315` 启动 OTP 行为进程时自动写入 `$ancestors` 与 `$initial_call`，令固定底座升至 `94 + 11 = 105` 词（840 B） [[14]](https://github.com/erlang/otp/blob/OTP-29.2/lib/stdlib/src/proc_lib.erl)；② `pd_hash_put()`（`erl_process_dict.c:666–668`）覆写已有键且新值为立即数时直接 `tp[2] = value` 原地赋值，零分配且守住老年代指针不变量；③ 增删经 `grow()`（每次裂 1–15 桶）与 `shrink()`（每次并 30% 槽位）渐进扩缩。
 
 ![每进程隔离内存域与堆外挂件：共享不可变数据边界](assets/04-process-pcb-heap-stack-mailbox/fig-03.svg)
@@ -201,7 +201,7 @@ loop_hibernate(ServerData, State, Timer, Debug) ->
 
 ### 3.3 百万并发长连接内存对比：WhatsApp、Discord、EMQX 实测与四模式复算
 
-三家系统的公开实测印证了低底座与休眠瘦身的协同价值：WhatsApp（2012）在 24 核 96–100 GB RAM 的 FreeBSD 节点上以 Erlang 承载 200 万并发 TCP 连接（峰值 280 万、571,000 packets/s） [[29]](https://www.erlang-factory.com/conference/SFBay2012/speakers/RickReed)；Discord（2017）单节点常驻 500,000 个在线 `GenServer` 会话进程支撑近 500 万并发用户，并用常量模块 `FastGlobal` 消除共享数据向私有堆复制 [[30]](https://discord.com/blog/how-discord-scaled-elixir-to-5-000-000-concurrent-users)；EMQX（2026）压测 20,000 条连接将 `hibernate_after` 调优至 5 秒，且在 `#19850` 线上 166,666 条 TLS 连接中测得单连接存活状态 4.8 KiB、活跃占 23.5 KiB、休眠压回 6.1 KiB [[27]](https://github.com/emqx/emqx/pull/19850)。
+三家系统的公开实测印证了低底座与休眠瘦身的协同价值：WhatsApp（2012）在 24 核 96–100 GB RAM 的 FreeBSD 节点上以 Erlang 承载 200 万并发 TCP 连接（峰值 280 万、571,000 packets/s） [[29]](https://www.erlang-factory.com/conference/SFBay2012/speakers/RickReed)；Discord（2017）单节点常驻 500,000 个在线 `GenServer` 会话进程支撑近 500 万并发用户，并用常量模块 `FastGlobal` 消除共享数据向私有堆复制 [[30]](https://discord.com/blog/how-discord-scaled-elixir-to-5-000-000-concurrent-users)；EMQX（2026）在 v6（PR `#19092`）将 `mqtt.hibernate_after` 默认设为 5 秒，并在 `#19850` 线上 166,666 条 TLS 连接（抽样 20,000 连接统计休眠率）中测得单连接存活状态 4.8 KiB、活跃占 23.5 KiB、休眠压回 6.1 KiB [[27]](https://github.com/emqx/emqx/pull/19850)。
 
 对 1,000,000 个 `gen_server` 连接建模：存活状态 $`L = 600`$ 词（4,800 B），固定底座 `94 + 11 = 105` 词（840 B），红区 `S_RESERVED = 4` 词，`hibernate/0` 留 16 词栈，`hibernate/3` 留 1 词哨兵：
 

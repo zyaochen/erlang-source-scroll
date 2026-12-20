@@ -417,7 +417,7 @@ ftruncate(16, 67108864)                    = -1 EFBIG  # 64 MiB 载体截断直�
 
 [24] Erlang/OTP. `erl` Emulator Flags Reference (OTP 29.2) [https://www.erlang.org/doc/apps/erts/erl_cmd.html](https://www.erlang.org/doc/apps/erts/erl_cmd.html)
 
-[25] Björn Gustavsson. PR #10126: Optimize binary syntax for little-endian segments (2026) [https://github.com/erlang/otp/pull/10126](https://github.com/erlang/otp/pull/10126)
+[25] Björn Gustavsson. PR #10126: Optimize binary syntax for little-endian segments (2025) [https://github.com/erlang/otp/pull/10126](https://github.com/erlang/otp/pull/10126)
 
 [26] Erlang/OTP. GHSA-x527-4ww5-wwr5 (`CVE-2026-115747`, AArch64 JIT) (2026) [https://github.com/erlang/otp/security/advisories/GHSA-x527-4ww5-wwr5](https://github.com/erlang/otp/security/advisories/GHSA-x527-4ww5-wwr5)
 

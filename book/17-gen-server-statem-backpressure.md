@@ -11,7 +11,7 @@
 - **结论 1（`init_fail/3` 先等退出再回传，消除重启资源竞态）**：行为体底层经 `proc_lib:start_link/5` 原子挂载 `[link, monitor]` 启动，并写 `$ancestors`、`$initial_call` 与 OTP 27 `$process_label` [[4]](https://github.com/erlang/otp/blob/OTP-29.2/lib/stdlib/src/proc_lib.erl)[[14]](https://www.erlang.org/doc/apps/stdlib/proc_lib.html)。OTP 26 `proc_lib:init_fail/3` 发 `{nack, Pid, Ret}` 后退出，父进程经 `flush_EXIT` 与 `await_DOWN` 确认端口和注册名释放后才返回。
 - **结论 2（`gen:do_call/4` 以 `{alias, demonitor}` 拦截迟到回复，却救不了服务端僵尸计算）**：OTP 29.2 的 `gen:do_call/4` 与 `do_send_request/3` 调 `monitor(process, Process, [{alias, demonitor}])` 并以 `[alias | Mref]` 发包，超时后 `demonitor(Mref, [flush])` 停用别名并 `after 0` 捞取已先入队回复 [[1]](https://github.com/erlang/otp/blob/OTP-29.2/lib/stdlib/src/gen.erl)[[11]](https://www.erlang.org/eeps/eep-0053)。但已入服务端邮箱的请求仍被逐条执行；在 2,000 req/s 上限下，队列过 10,000 条（5 s 延迟线）后有效吞吐归零。
 - **结论 3（OTP 28/29 改用零参 `hibernate/0` 保留栈休眠与回调缓存）**：OTP 29.2 的 `gen_server` 与 `gen_statem` 以 `erlang:hibernate/0` 替代弃栈重启的 `proc_lib:hibernate/3`，并在 `#server_data{}` 缓存四个外部回调 `fun`，唤醒与 `sys` 恢复时经 `update_callback_cache/1` 刷新 [[2]](https://github.com/erlang/otp/blob/OTP-29.2/lib/stdlib/src/gen_server.erl)[[3]](https://github.com/erlang/otp/blob/OTP-29.2/lib/stdlib/src/gen_statem.erl)。
-- **结论 4（`gen_statem` 靠三队列排序与墓碑 Map 守住状态语义，29.2 尚存四元组边界缺陷）**：引擎按 `next_event` → 反序 FIFO `postponed` → 原队列余项 → 零毫秒队 `t0q` → 外部邮箱严格保序，以 `TimerRef => []` 墓碑 $`O(1)`$ 丢弃陈旧超时。OTP 29.2 仍含 `#12424`（跳过 `terminate/3`）与 `#12425`（变量复用误杀多选项），PR `#12429` 已修复 [[25]](https://github.com/erlang/otp/issues/12424)[[26]](https://github.com/erlang/otp/issues/12425)[[27]](https://github.com/erlang/otp/pull/12429)。
+- **结论 4（`gen_statem` 靠三队列排序与墓碑 Map 守住状态语义，29.2 尚存四元组边界缺陷）**：引擎按 `next_event` → 反序 FIFO `postponed` → 原队列余项 → 零毫秒队 `t0q` → 外部邮箱严格保序，以 `TimerRef => []` 墓碑 $`O(1)`$ 丢弃陈旧超时。OTP 29.2 仍含 `#12424`（跳过 `terminate/3`）与 `#12425`（变量复用误杀多选项），PR `#12428` 已合入修复（目标 OTP 29.3）[[25]](https://github.com/erlang/otp/issues/12424)[[26]](https://github.com/erlang/otp/issues/12425)[[27]](https://github.com/erlang/otp/pull/12428)。
 - **结论 5（无背压 `cast` 与单进程扇入是高核数集群的主要雪崩源）**：单进程 M/M/1 在 99% 利用率下 P99 放大至服务时间的 460 倍，5 s 超时配 2 次重试单跳放大 3.00x、3 跳达 27x。Discord 2026 年复盘证实：单进程 Supervisor 邮箱达 100k 给选择性接收加约 1 ms，达 1M 且维持 100/s spawn 时无法追平，拖垮 `etcd` 60 s 续租 [[22]](https://discord.com/blog/behind-the-scenes-of-the-3-25-26-voice-outage)。
 
 本篇从四维展开：结构上拆解 `proc_lib` 字典契约、`#server_data{}` 缓存与 `gen_statem` 的 `#params{}` / `#state{}`；时序上追踪启动握手、`[{alias, demonitor}]` 超时拦截、`{continue, C}` 与 `postpone`/`t0q` 链路；成本上量化 M/M/1 尾延迟、选择性接收 $`O(N)`$ 临界点、重试放大与背压内存上界；演进上梳理四代行为体内核更替。
@@ -148,7 +148,7 @@ do_call(Process, Label, Request, Timeout) when is_atom(Process) =:= false ->
 对照底层 `bif.c:723–738`、`erl_proc_sig_queue.c:9644–9647` 与 `erlang.erl:4678–4720`，这里有五项关键设计 [[6]](https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/beam/bif.c)[[7]](https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/beam/erl_proc_sig_queue.c)[[8]](https://github.com/erlang/otp/blob/OTP-29.2/erts/preloaded/src/erlang.erl)：
 
 1. **自调用拦截与本地 `infinity` 快路径**：231 行拦 `Process =:= self()` 抛 `calling_self`；本地无超时调用绝不超时也不出 `noconnection`，跳过 Alias 注册。
-2. **为何选 `{alias, demonitor}` 而非 `{alias, reply_demonitor}`**：`monitor/3` 在 `bif.c:725–735` 提供 `explicit_unalias`、`demonitor` 与 `reply_demonitor`（`ERTS_ML_STATE_ALIAS_ONCE`，首条 Alias 回复即自动停用并撤销监视器）。`gen:do_call/4` 与 `do_send_request/3`（`gen.erl:252, 318`）选用 `{alias, demonitor}` 配 `demonitor(Mref, [flush])`，既兼容不支持 Alias 而直回 `Pid` 的旧节点，又在服务端回包即退出的窗口同步冲刷 `'DOWN'`，且避开 Dirty Scheduler 处理 `reply_demonitor` 信号需放锁同步队列的额外开销（`erl_proc_sig_queue.c:9644–9647`）。
+2. **为何选 `{alias, demonitor}` 而非 `{alias, reply_demonitor}`**：`monitor/3` 在 `bif.c:725–735` 提供 `explicit_unalias`、`demonitor` 与 `reply_demonitor`（`ERTS_ML_STATE_ALIAS_ONCE`，首条 Alias 回复即自动停用并撤销监视器）。`gen:do_call/4` 与 `do_send_request/3`（`gen.erl:252, 318`）选用 `{alias, demonitor}` 配 `demonitor(Mref, [flush])`，既兼容不支持 Alias 而直回 `Pid` 的旧节点，又在收到回复后同步调用 `demonitor(Mref, [flush])` 冲刷服务端回包即退出窗口内的 `'DOWN'`（注：`erl_proc_sig_queue.c:9644–9647` 所述的 Dirty Scheduler 放锁等待仅发生在用 `{alias, reply_demonitor}` 监控 Port 而非进程时）。
 3. **非规范列表 `[alias | Mref]` 与 `[noconnect]`**：2 字 cons cell 比二元组省 1 字，由 `gen:reply/2`（549–554 行）识别后发往 `Alias`；`[noconnect]` 避免失联节点重复触发重连。
 4. **超时后的二次 `after 0` 捞取**：274 行 `demonitor(Mref, [flush])` 立即停用 Alias 拦截未来迟到回复，随后的 `receive ... after 0` 捞出停用前已入队的合法回复，不丢响应也不留垃圾。
 5. **`beam_ssa_recv` 游标与无中间进程 `multi_call`**：`beam_ssa_recv`（`beam_ssa_recv.erl:28–76`）插入 `reserve_marker` / `bind_marker` 从监视器创建时的队尾起扫实现 $`O(1)`$ 接收 [[9]](https://github.com/erlang/otp/blob/OTP-29.2/lib/compiler/src/beam_ssa_recv.erl)；`gen.erl:323–331` 特设 `'@wait_response_recv_opt'/3` 为 `wait_response/2` 与 `receive_response/2` 诱导同款优化。OTP 29.2 `gen_server:multi_call/4`（`gen_server.erl:2005–2080`）取消旧版中间进程，改用单 `Alias = alias()` 配 `monitor(process, NN, [{tag, Alias}])`，超时一次 `unalias(Alias)` 即拦截全部迟到回复。
@@ -333,7 +333,7 @@ $`\rho \le 0.70`$ 时 P99 仅 3.07 ms，越过 0.90 陡升，0.99 时达 92.10 m
 
 ### 5.3 【公开事故】Erlang/OTP 29.2 `gen_statem` 四元组超时解析缺陷致绕过 `terminate/3` 与多选项误杀（`erlang/otp#12424` / `#12425`，2026）
 
-- **现象与一手证据**：2026 年 12 月 15 日，`erlang/otp#12424` 与 `#12425` 披露基线 OTP 29.2 `gen_statem.erl` 两处超时解析缺陷，PR `#12429` 已修复（目标 OTP 29.3） [[25]](https://github.com/erlang/otp/issues/12424)[[26]](https://github.com/erlang/otp/issues/12425)[[27]](https://github.com/erlang/otp/pull/12429)。
+- **现象与一手证据**：2026 年 12 月 15 日，`erlang/otp#12424` 与 `#12425` 披露基线 OTP 29.2 `gen_statem.erl` 两处超时解析缺陷，次日合入的 PR `#12428` 已修复（目标 OTP 29.3） [[25]](https://github.com/erlang/otp/issues/12424)[[26]](https://github.com/erlang/otp/issues/12425)[[27]](https://github.com/erlang/otp/pull/12428)。
 - **源码级根因**（OTP 29.2 本地源码实证）：
 
 ```erlang
@@ -449,7 +449,7 @@ parse_timeout_opts_abs(Opts, Abs) ->
 
 [26] Erlang/OTP Issue #12425. `gen_statem`: `parse_timeout_opts_abs/2` reuses bound `Opts` (2026) [https://github.com/erlang/otp/issues/12425](https://github.com/erlang/otp/issues/12425)
 
-[27] Erlang/OTP PR #12429. Fix two small match pattern bugs in `gen_statem` (2026) [https://github.com/erlang/otp/pull/12429](https://github.com/erlang/otp/pull/12429)
+[27] Erlang/OTP PR #12428. `stdlib`: Fix bound tail variable in `gen_statem:parse_timeout_opts_abs/2` & four-tuple timeout `case_clause` (2026) [https://github.com/erlang/otp/pull/12428](https://github.com/erlang/otp/pull/12428)
 
 [28] RabbitMQ Discussion #4872. `rabbit_event` bottleneck and OOM under high connection churn (2022) [https://github.com/rabbitmq/rabbitmq-server/discussions/4872](https://github.com/rabbitmq/rabbitmq-server/discussions/4872)
 

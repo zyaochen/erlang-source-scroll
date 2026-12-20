@@ -56,7 +56,7 @@ $$
 C_{\text{append}}(M) = \sum_{i=0}^{M-1} (i + 1) = \frac{M(M+1)}{2} = 2{,}001{,}000 \text{ cells}
 $$
 
-即 4,002,000 词（30.53 MiB）临时堆垃圾；即便改成每批 50 元素的 100 次分块 `++`，仅 `LHS` 拷贝仍达 247,500 节点（495,000 词、3,867.19 KiB）。OTP 29.2 在 `erl_bif_lists.c:47–100` 为 `++` 实现了基于 Magic Binary 的让出上下文 `ErtsAppendContext`（`ELEMENTS_PER_RED = 32`；当 `RHS == []` 时走 `append_empty_rhs` 仅验正规后零拷贝返回原表），可防止超长拼接锁死调度器，却消除不了单进程自身的 $`O(M^2)`$ 堆垃圾。
+即 4,002,000 词（30.53 MiB）临时堆垃圾；即便改成每批 50 元素的 100 次分块 `++`，仅 `LHS` 拷贝仍达 247,500 节点（495,000 词、3,867.19 KiB）。OTP 29.2 在 `erl_bif_lists.c:47–240` 为 `++` 实现了基于 Magic Binary 的让出上下文 `ErtsAppendContext`（常规拷贝按 `lists_append_onheap` 60 节点/归约、`lists_append_alloc` 40 节点/归约扣费；当 `RHS == []` 时走 `append_empty_rhs` 按 `ELEMENTS_PER_RED = 32` 仅验正规后零拷贝返回原表），可防止超长拼接锁死调度器，却消除不了单进程自身的 $`O(M^2)`$ 堆垃圾。
 
 ### 1.2 `lists:reverse/2` 双轨分配、`lists:sort/1` 与 `lists:keyfind/3` 上限
 
@@ -263,7 +263,7 @@ if (is_list(node)) {
 
 ### 4.1 独立 `RECORD_SUBTAG = 0x7` 与模块封装语义
 
-OTP 29.0 落地了 Björn Gustavsson 起草的 EEP 79 Native Records（`PR #10617`），在 `erl_term.h:107,139,1445` 启用 `RECORD_SUBTAG = 0x7`（`0111`）和术语全序等级 `RECORD_DEF = 0x04`（介于 `MAP_DEF` 与 `TUPLE_DEF` 之间），使记录首次成为真运行时类型 [[1]](https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/beam/erl_term.h)[[18]](https://www.erlang.org/eeps/eep-0079)。声明时在 `-record` 上加 `#` 且归属具体模块（不入 `.hrl`），字段默认私有，跨模块读写须显式 `-export_record([Name])` [[20]](https://www.erlang.org/blog/highlights-otp-29/)：
+OTP 29.0 落地了 Björn Gustavsson 等人起草的 EEP 79 Native Records（`PR #10617`），在 `erl_term.h:107,139,1445` 启用 `RECORD_SUBTAG = 0x7`（`0111`）和术语全序等级 `RECORD_DEF = 0x04`（介于 `MAP_DEF` 与 `TUPLE_DEF` 之间），使记录首次成为真运行时类型 [[1]](https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/beam/erl_term.h)[[18]](https://www.erlang.org/eeps/eep-0079)。声明时在 `-record` 上加 `#` 且归属具体模块（不入 `.hrl`），字段默认私有，跨模块读写须显式 `-export_record([Name])` [[20]](https://www.erlang.org/blog/highlights-otp-29/)：
 
 ```erlang
 -module(session).

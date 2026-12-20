@@ -319,7 +319,7 @@ T2: 连接管理进程收到超时触发 disconnect，在另一条 Dirty 线程�
 T3: 已在途的 exqlite_prepare 无法被 BEAM 超时中断 -> 双线程并发操作同一 sqlite3* -> SQLITE_MISUSE / SIGSEGV
 ```
 
-PR `#218` 用互斥锁串行化保护原生连接句柄消除了该段错误（后续 v0.43.0 又在关闭前加入调用 `sqlite3_interrupt` 的 `cancel/1`）。该事故印证：Erlang 的超时与 `exit(Pid, kill)` 绝不中断已在 Dirty 线程运行的原生函数，凡多进程或连接池共享的原生句柄都需在 C/Rust 侧用互斥锁或状态机严格隔离操作与关闭。
+PR `#218` 用互斥锁串行化保护原生连接句柄消除了该段错误（后续 v0.37.0 又在关闭前加入调用 `sqlite3_interrupt` 的 `cancel/1`）。该事故印证：Erlang 的超时与 `exit(Pid, kill)` 绝不中断已在 Dirty 线程运行的原生函数，凡多进程或连接池共享的原生句柄都需在 C/Rust 侧用互斥锁或状态机严格隔离操作与关闭。
 
 ### 5.4 【示意】16 核高并发网关混跑普通长 NIF 与未隔离 Dirty I/O 的尾延迟与排队算例
 
@@ -352,7 +352,7 @@ PR `#218` 用互斥锁串行化保护原生连接句柄消除了该段错误（�
 - [ ] **排查 1 号核异常偏高与 Resource 重析构**：执行 `msacc:start(1000), msacc:print()` 检查各核 `aux` 占比；若仅 1 号核 `aux` > 15% 且远超其余核，排查 Dirty/外部线程释放的 Resource `dtor`，将重关闭改由 `enif_send` 异步交清理进程。
 - [ ] **审计 Resource 引用计数与并发关闭锁**：确认每处 `enif_alloc_resource` + `enif_make_resource` 后均配对 `enif_release_resource`（监控 `erlang:memory(binary)` 增长）；多进程共享的原生句柄在原生层用互斥锁串行化业务调用与 `close`，防超时竞态 `SIGSEGV`。
 - [ ] **核定 Dirty 线程栈大小防范深栈段错误**：Dirty NIF 链接 GPU、图形或深递归 C++ 库时，检查 `+sssdcpu` / `+sssdio`（默认仅 40 千词 = 320 KiB，较普通核 1 MiB 小 3.2 倍），按压测峰值上调至 `256`–`1024` 千词。
-- [ ] **为含全局状态的 C/C++ Dirty NIF 注册停机护栏**：含 `atexit` 单例的 C++ 库在 `load`/`upgrade` 调用 `enif_set_option(env, ERL_NIF_OPT_DELAY_HALT)` 与 `ERL_NIF_OPT_ON_HALT` 并配 `-zhft`，防滚发重启触发 core dump。
+- [ ] **为含全局状态的 C/C++ Dirty NIF 注册停机护栏**：含 `atexit` 单例的 C++ 库在 `load`/`upgrade` 调用 `enif_set_option(env, ERL_NIF_OPT_DELAY_HALT)` 与 `ERL_NIF_OPT_ON_HALT` 并配 `+zhft`，防滚发重启触发 core dump。
 - [ ] **审查 C 互斥锁单出口与 Rustler 发布配置**：检查所有 `enif_mutex_lock` 路径无早返回漏解锁；确认 Rustler `Cargo.toml` 未开启 `panic = "abort"` 且 `DirtyIo` 中无无界网络 `block_on()`。
 - [ ] **监控 Port 水位、驱动锁粒度与 `busy_port_queue`**：核查 `erlang:system_info(port_count)` / `port_limit`（默认 65,536，超 70% 用 `recon:port_types/0` 查泄漏）；确认自定义驱动开启 `ERL_DRV_FLAG_USE_PORT_LOCKING`，并通过 `erlang:port_info(Port, queue_size)` 监测 8 KiB 高水位挂起。
 - [ ] **核查 External Port 封帧与孤儿进程清理**：确认所有 `spawn_executable` 均带 `exit_status` 与 `{packet, 4}`，外部子进程在 `stdin` EOF 后 1 s 内退出或由包装器清理进程组，定期巡检宿主机残留孤儿进程。

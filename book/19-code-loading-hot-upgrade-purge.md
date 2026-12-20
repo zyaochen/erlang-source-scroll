@@ -95,7 +95,7 @@ void BeamModuleAssembler::emit_i_call_ext_only(const ArgExport &Exp) {
 模块加载拆为并发准备与串行提交两段：
 
 1. **并发准备（`erlang:prepare_loading/2`）**：调用方进程无锁解析字节码、由 BeamAsm 翻译原生机器码并构造字面量区，返回 Magic Binary；OTP 26 起 `code:ensure_loaded/1` 将其下放请求方并在 `code.erl:597` 主动 GC，减轻单点 `code_server` 压力 [[15]](https://github.com/erlang/otp/blob/OTP-29.2/lib/kernel/src/code.erl)。
-2. **原子提交（`erlang:finish_loading/1`）**：`beam_bif_load.c:341–568` 抢占 `code_load_permission`（冲突则 `ERTS_BIF_YIELD1` 让核）；多模块批量加载（`code:atomic_load/1`）混入 `-on_load` 报 `SYSTEM_LIMIT`，双槽非空则中止报 `{not_purged, [Mod]}`。普通模块经 `erts_finish_loading()` [[7]](https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/beam/beam_load.c) 重置 Staging 旧导出为 `op_call_error_handler`、清理 Native Record 元数据、搬移 `modp->old = modp->curr` 并写入新 `curr`；`staging_epilogue()` 借 `erts_schedule_code_barrier` 等待全核完成 Thread Progress 与指令缓存同步后原子翻页（仅挂有追踪断点时退化为短暂 `erts_thr_progress_block()`）。
+2. **原子提交（`erlang:finish_loading/1`）**：`beam_bif_load.c:341–568` 抢占 `code_load_permission`（冲突则 `ERTS_BIF_YIELD1` 让核）；底层 BIF `erlang:finish_loading/1` 收到多于 1 个含 `-on_load` 的已准备模块时抛 `system_limit`（`SYSTEM_LIMIT`），而上层 `code:atomic_load/1` 在 `prepare_loading` 阶段即提前拦截并返回 `{error, [{Mod, on_load_not_allowed}]}`；双槽非空则中止报 `{not_purged, [Mod]}`。普通模块经 `erts_finish_loading()` [[7]](https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/beam/beam_load.c) 重置 Staging 旧导出为 `op_call_error_handler`、清理 Native Record 元数据、搬移 `modp->old = modp->curr` 并写入新 `curr`；`staging_epilogue()` 借 `erts_schedule_code_barrier` 等待全核完成 Thread Progress 与指令缓存同步后原子翻页（仅挂有追踪断点时退化为短暂 `erts_thr_progress_block()`）。
 
 含 `-on_load`（如 NIF）的模块先挂入 `modp->on_load` 且导出槽设 `deferred`；`code_server` 派生子进程执行回调，成功经 `erts_code_purger:finish_after_on_load/2` 转正，失败按 Purge 清除且不伤旧槽，自递归由 `code_server.erl:1287–1289` 检出报 `{error, deadlock}`。
 
@@ -333,7 +333,7 @@ relup 低级指令骨架（SASL relup(4)）
 - [ ] **巡检 `code_server` 与 `erts_code_purger` 邮箱防活锁**：每 30 秒采集三名系统进程的 `message_queue_len` 与 `current_function`；若 `erts_code_purger` 持续滞留 `cpc_receive/4`，确认 OTP 版本已合入 PR `#8201` 与 `#8744`。
 - [ ] **校验模块字面量池与 `max_heap_size` 误杀阈值**：对含大常量表的模块按 `erts_next_heap_size(lit_words, 0)` 预估老年代占用；超过 512 KiB 且被万级进程引用的配置表迁出至 ETS 或低频写 `persistent_term`。
 - [ ] **监控字面量回收器防背压与持久膨胀**：热重载后观察 `erts_literal_area_collector` 排空时长与 `erlang:memory(processes_used)` 增量，队列未清零前暂停后续重载。
-- [ ] **启动期预加载所有含 `-on_load` 回调的 NIF 模块**：在应用 `start/2` 或 boot script 中顺序预加载，规避高峰短命并发请求首访竞态与 `atomic_load` 报错 `SYSTEM_LIMIT`。
+- [ ] **启动期预加载所有含 `-on_load` 回调的 NIF 模块**：在应用 `start/2` 或 boot script 中顺序预加载，规避高峰短命并发请求首访竞态与 `code:atomic_load/1` 返回 `on_load_not_allowed`（或底层 `erlang:finish_loading/1` 抛 `system_limit`）。
 - [ ] **执行 `relup` 前测算串行 `sys:suspend` 停顿预算**：按 `N * (t_susp + t_cc)` 估算首片冻结时长，超过上游超时阈值 50%（默认 2,500 ms）即改走分批摘流滚动重启。
 - [ ] **为 `relup` 建立补丁目录清空与 `data/` 冷备门禁**：仅在已回归测试的补丁矩阵内跳转，升级前清空 `-pa` 热补丁目录（参照 EMQX `#17593`）并保留可秒级还原的 `data/` 备份。
 - [ ] **建立热补丁双写记录与不可变镜像兜底**：单模块应急热修后 30 分钟内合入发布分支触发镜像滚动替换，并定期比对集群各节点 `Mod:module_info(md5)` 一致性防重启回退。

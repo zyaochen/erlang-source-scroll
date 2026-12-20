@@ -169,7 +169,7 @@ OTP 25 的 `{write_concurrency, auto}`（PR `#5208`）按真实冲突在 64–8,
 
 `ordered_set` 按 Erlang 项全序组织数据（注意键比较按 `==` 将整数 `1` 与浮点 `1.0` 视为同键），支持 $`O(\log N)`$ 查找、首尾访问及前缀范围扫描 [[18]](https://www.erlang.org/doc/apps/stdlib/ets.html)。未开写并发（或 `private`）时后端为单表锁非递归 AVL 树 `DbTableTree`（`erl_db_tree.c`），利用 AVL 高度上界 $`h(n) \le 1.4404 \log_2(n + 2) - 0.328`$ 将遍历栈固定为 `STACK_NEED = 50`（32-bit）或 90（64-bit，覆盖超 $`2^{61}`$ 节点） [[7]](https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/beam/erl_db_tree_util.h)。
 
-表头内嵌的 `static_stack` 可加速单进程连续 `ets:next/2`，但多核并发时 `DbTableTree` 撞上两道墙：其一，整表仅一把写锁串行所有更新；其二，`get_any_stack()`（`erl_db_tree.c:97-111`）用 `erts_atomic_xchg_acqb` 争抢单一 `is_stack_busy`，抢不到则退化为每次遍历临时分配释放 736 B 动态栈 [[6]](https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/beam/erl_db_tree.c)。
+表头内嵌的 `static_stack` 可加速单进程连续 `ets:next/2`，但多核并发时 `DbTableTree` 撞上两道墙：其一，整表仅一把写锁串行所有更新；其二，`get_any_stack()`（`erl_db_tree.c:97-111`）用 `erts_atomic_xchg_acqb` 争抢单一 `is_stack_busy`，抢不到则退化为每次遍历临时分配释放 744 B 动态栈 [[6]](https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/beam/erl_db_tree.c)。
 
 ### 3.2 CA-Tree（`DbTableCATree`）三层并发结构与无锁下行
 

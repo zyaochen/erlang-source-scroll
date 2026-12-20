@@ -42,7 +42,7 @@
   "branches": [
     {
       "title": "解释器兼容路线",
-      "detail": "emu/ops.tab 保留 334 条变换规则与 64-bit 指令字紧凑打包，降低分派跳转",
+      "detail": "emu/ops.tab 保留 330 条变换规则与 64-bit 指令字紧凑打包，降低分派跳转",
       "tone": "teal"
     },
     {

@@ -10,8 +10,8 @@
 
 - **结论 1（8/12 B 入口跳板与四轮无阻塞切换）**：BeamAsm 在每函数入口预留 `BEAM_ASM_FUNC_PROLOGUE_SIZE` 跳板（x86-64 为 8 B，ARM64 为 12 B），50,000 函数仅占 390.6 / 585.9 KiB；启停经 W^X 可写镜像改写单字节，借双代 `GenericBp` 与四轮 Thread Progress 热装卸，OTP 29 PR `#10207` 同步消除了 `call_time`/`call_memory` 采样停顿。
 - **结论 2（OTP 27–29 多会话隔离与强句柄自动回收）**：旧版 `erlang:trace/3` 共用全局 `erts_trace_session_0` 易致工具互踩；OTP 27 `ErtsTraceSession` 以挂有 `tracer_session_destructor` 的 Magic Binary 做强句柄，GC 回收后经 Aux 作业沿 `ALIVE -> CLEARING -> DEAD` 自清断点，OTP 28 `trace:system/3` 将系统事件监控并入多会话。
-- **结论 3（无限制 `dbg` 秒级打爆邮箱，限流是硬前提）**：热点 200k calls/s + `return_trace`（2 KiB/条）在默认 TTY（5k msg/s）下以 771.48 MiB/s 净堆积，5.31 s 即耗尽 4 GiB 余量；全进程开 `send`/`receive` 更会引发自放大风暴。`recon_trace` 设 `{10, 100}`（100.0 KiB/s）可降速 1,950 倍并随 Shell 断连自动清场。
-- **结论 4（`msacc` 七态零锁拆解真实 CPU 归属）**：`erl_msacc.c` 为托管线程在 TSD 无锁累加计数，200k 次/秒切换按 15 ns 仅耗 0.300% CPU；在同为 OS `top` 80.0% 忙碌的 16 核节点上，直接区分健康计算（`emulator` 85.0%）、忙等虚高（`busy_wait` 52.0%）、GC 颠簸（54.0%）与 ETS/Aux 争用（48.0%）。
+- **结论 3（无限制 `dbg` 秒级打爆邮箱，限流是硬前提）**：热点 200k calls/s + `return_trace`（2 KiB/条）在默认 TTY（5k msg/s）下以 771.48 MiB/s 净堆积，5.31 s 即耗尽 4 GiB 余量；全进程开 `send`/`receive` 更会引发自放大风暴。`recon_trace` 设 `{10, 100}`（100 msg/s，1 KiB/条下 100.0 KiB/s）可将净堆积速率比仅 `call` 裸 `dbg`（195k msg/s）压低 1,950 倍、比 `call + return_trace`（395k msg/s）压低 3,950 倍并随 Shell 断连自动清场。
+- **结论 4（`msacc` 七态零锁拆解真实 CPU 归属）**：`erl_msacc.c` 为托管线程在 TSD 无锁累加计数，200k 次/秒切换按 15 ns 仅耗 0.300% CPU；在同为 OS `top` 80.0% 忙碌（`realtime` 墙钟口径）的 16 核节点上，直接区分健康计算（`emulator` 占墙钟 68.0% / 活跃比 85.0%）、忙等虚高（`busy_wait` 52.0%）、GC 颠簸（54.0%）与 ETS/Aux 争用（48.0%）。
 - **结论 5（Crash Dump 时空双界与 OTP 29 混合加密）**：16 GiB 节点全量转储膨胀至 34.41 GiB（50 MiB/s 写 704.6 s），线上须配 `ERL_CRASH_DUMP_SECONDS` 与 `ERL_CRASH_DUMP_BYTES`。OTP 29（PR `#10993`）支持 `--enable-encrypted-crash-dumps` 与 `ERL_CRASH_DUMP_PUBLIC_KEY`，启动期以 RSA（≥2048 bit）或 ML-KEM 预封装 AES-256-CBC 密钥并擦除明文，崩溃以 `ENC0` 头部加 128 B 流式密文落盘。
 
 作为全书收官篇，本篇从结构解剖 BeamAsm 8/12 B 跳板、`GenericBp` 双代链、`ErtsTraceSession` Magic Binary、`ErtsMsAcc` 每线程数组与 OTP 29 `ENC0`/`LayeredWriter`；从时序追踪四轮切版、强句柄 GC 异步拆迁与 `sys_thr_suspend()` 崩溃冻结；从成本量化 Return Trace 压栈、高频 `dbg` 邮箱 OOM 与转储写盘耗时；从演进串联 R15 停机装断点到 OTP 29 非阻塞剖析与加密转储的四代跨越。

@@ -8,7 +8,7 @@
 
 - **结论 1（三组寄存器按生命周期分层，压缩切换拷贝与浮点装箱）**：OTP 29.2 为每个调度器线程分配缓存行对齐的 `ErtsSchedulerRegisters`（1,027 词 `x_reg_array` 占 8,256 B + 1,024 槽 `f_reg_array` 占 8,192 B，每核 16.06 KiB，64 核仅 1.00 MiB） [[1]](https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/beam/erl_vm.h)[[2]](https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/beam/erl_process.h)。上下文切换仅保存 `c_p->arity` 个 X 槽（常见 `arity <= 6` 落入 PCB 内联 `def_arg_reg[6]`，仅 48 B，占满表 0.59%）；跨调用变量留在进程私有栈作为 Y 寄存器；无装箱 F 寄存器不跨调用、不参 GC，128 步连续浮点运算把堆分配从 2,048 B 压至 16 B（省 99.22%）。
 - **结论 2（`.beam` 容器以 IFF 块与 3-bit 变长标签兼顾密度与演进）**：`beam_file.c` 解析 `FOR1/BEAM` 中 16 类 4 字节对齐 Chunk，`Code`/`AtU8`/`ImpT`/`ExpT` 为必需块 [[3]](https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/beam/beam_file.c)。OTP 29.2 加载器强制 `max_opcode` 落于 `[169, 191]`，编译器则把地板抬至 181 [[4]](https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/beam/beam_load.c)[[18]](https://github.com/erlang/otp/blob/OTP-29.2/lib/compiler/src/beam_asm.erl)。Compact Term Encoding 平均每操作数仅 1.11 B（较 64-bit 定长压缩 86.12%）；OTP 28 取消 `LitT` 块内 zlib 后，`beam_lib:strip/1` 整文件压缩产物反而缩小 82,489 B（-0.92%） [[30]](https://github.com/erlang/otp/issues/8967)。
-- **结论 3（Generic 与 Specific 指令解耦，解释器与 JIT 融合分化）**：`genop.tab` 维护 191 条编号外部指令（132 活跃、59 废弃永不复用） [[17]](https://github.com/erlang/otp/blob/OTP-29.2/lib/compiler/src/genop.tab)。加载期 `erts_transform_engine()` 配合 `mask[3]` 位掩码按后端重写：`emu/ops.tab` 用 334 条规则加 64-bit 指令字打包将 `3x move` 压成 2 词 `move3`（分派减 66.67%、词数减 77.78%） [[11]](https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/beam/emu/ops.tab)；BeamAsm x86-64 / ARM64 精简至 235 / 250 条规则，去掉纯分派融合，保留跳转表降维与栈槽批量清零 [[16]](https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/beam/jit/x86/ops.tab)。
+- **结论 3（Generic 与 Specific 指令解耦，解释器与 JIT 融合分化）**：`genop.tab` 维护 191 条编号外部指令（132 活跃、59 废弃永不复用） [[17]](https://github.com/erlang/otp/blob/OTP-29.2/lib/compiler/src/genop.tab)。加载期 `erts_transform_engine()` 配合 `mask[3]` 位掩码按后端重写：`emu/ops.tab` 用 330 条规则加 64-bit 指令字打包将 `3x move` 压成 2 词 `move3`（分派减 66.67%、词数减 77.78%） [[11]](https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/beam/emu/ops.tab)；BeamAsm x86-64 / ARM64 精简至 235 / 250 条规则，去掉纯分派融合，保留跳转表降维与栈槽批量清零 [[16]](https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/beam/jit/x86/ops.tab)。
 - **结论 4（两阶段加载与三代 `code_ix` 用指针表换掉全节点急刹）**：`erlang:prepare_loading/2` 多核无锁并行解包编译，`erlang:finish_loading/1` 借 `ERTS_NUM_CODE_IX = 3` 复制更新 6 类访问表，经指令屏障与 Thread Progress 后单次原子写翻转 `the_active_code_index` [[5]](https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/beam/beam_bif_load.c)[[8]](https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/beam/code_ix.c)。运行期无屏障读依靠 IPC 隐式屏障保证因果可见。
 - **结论 5（寄存器偏移契约、参数上限与加载锁协议构成三大故障面）**：OTP 28.5–29.2 的 `jit/asm_load.c` 沿用解释器浮点字节偏移乘法后又被 JIT 二次缩放与 `REG_MASK` 掩码，使 `{fr, 128}` 静默覆写 `{fr, 0}` [[12]](https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/beam/jit/asm_load.c)[[25]](https://github.com/erlang/otp/issues/11910)；255 参 `fun` 捕获自由变量突破 `MAX_ARG = 255` 曾在 OTP 27.0 引发加载 `SIGSEGV` [[26]](https://github.com/erlang/otp/issues/9113)；客户端并行准备失败漏发解锁回调曾在 OTP 26.1 令 `code:ensure_loaded/1` 永久挂死 [[28]](https://github.com/erlang/otp/issues/7725)。
 
@@ -71,7 +71,7 @@ typedef struct ErtsSchedulerRegisters_ {
 
 - **解释器（`emu/beam_emu.c:250–255`）**：amd64 显式绑定 `reg=%r12`、`E=%r13`、`I=%rbx`、`FCALLS=%r14`，加载期将序号预乘 8 转为字节偏移，`xb(N)` 直接基址加字节偏移访存。
 - **BeamAsm x86-64（`jit/x86/beam_asm.hpp:103–136, 232–239`）**：`rbx` 居中锚定在 `x_reg_array.d` 起点，`E=rsp`、`c_p=r13`、`FCALLS=r14d`、`HTOP=r15`、`active_code_ix=r12` [[14]](https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/beam/jit/x86/beam_asm.hpp)。由此 `x(0)..x(15)`（`0..120 B`）全部落入 x86 单字节带符号位移 `[-128, +127]`，前方的 `aux_regs` 也借编译期断言 `x_reg_offset <= 128` 走负 8-bit 短位移。
-- **BeamAsm ARM64（`jit/arm/beam_asm.hpp:81–139`）**：以 `x19` 锚定 `x_reg_array`、`E=x20`、`c_p=x21`、`FCALLS=w22`、`HTOP=x23`、`active_code_ix=x24`，并把高频的 `x(0)..x(5)` 直接常驻物理寄存器（非调试构建 `XREG0..3 = x25..x28`，`XREG4..5 = x15..x16`） [[15]](https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/beam/jit/arm/beam_asm.hpp)。
+- **BeamAsm ARM64（`jit/arm/beam_asm.hpp:81–139, 240–259`）**：以 `x19` 锚定 `ErtsSchedulerRegisters` 首址（`getXRef` 再加 `x_reg_array.d` 偏移）、`E=x20`、`c_p=x21`、`FCALLS=w22`、`HTOP=x23`、`active_code_ix=x24`，并把高频的 `x(0)..x(5)` 直接常驻物理寄存器（非调试构建 `XREG0..3 = x25..x28`，`XREG4..5 = x15..x16`） [[15]](https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/beam/jit/arm/beam_asm.hpp)。
 
 ### 1.3 Y 寄存器、红区 `S_RESERVED` 与 `init_yregs`
 
@@ -192,7 +192,7 @@ do_transform:
 
 ### 3.3 解释器与 BeamAsm 融合分化及 64-bit 指令字打包复算
 
-传统直接线程化解释器 `emu/beam_emu.c` 每条指令尾部都有一次间接跳转 `goto *((void *)next_pf)`（且实测强制 16 B 对齐 `OpCase` 反而慢约 5%，故放弃对齐） [[9]](https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/beam/emu/beam_emu.c)。为了砍掉高频间接跳转与字节码体积，解释器在 `emu/ops.tab` 配置了 334 条 `=>` 规则 [[11]](https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/beam/emu/ops.tab)：先重排 `move | line => line | move` 扫清融合障碍（并直接消除非 BIF 尾调用前的 `line`），再在 64-bit Small Code Model 下把标签地址 `&&lb_op` 放进指令词低 32 bit、把最多 2 个 16-bit 寄存器偏移塞进高 32 bit `BeamExtraData(I[0])`（`BEAM_TIGHT_SHIFT = 16`），让 `move_xx` 缩成 1 个 64-bit 机器词（`I += 1`）：
+传统直接线程化解释器 `emu/beam_emu.c` 每条指令尾部都有一次间接跳转 `goto *((void *)next_pf)`（且实测强制 16 B 对齐 `OpCase` 反而慢约 5%，故放弃对齐） [[9]](https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/beam/emu/beam_emu.c)。为了砍掉高频间接跳转与字节码体积，解释器在 `emu/ops.tab` 配置了 330 条 `=>` 规则 [[11]](https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/beam/emu/ops.tab)：先重排 `move | line => line | move` 扫清融合障碍（并直接消除非 BIF 尾调用前的 `line`），再在 64-bit Small Code Model 下把标签地址 `&&lb_op` 放进指令词低 32 bit、把最多 2 个 16-bit 寄存器偏移塞进高 32 bit `BeamExtraData(I[0])`（`BEAM_TIGHT_SHIFT = 16`），让 `move_xx` 缩成 1 个 64-bit 机器词（`I += 1`）：
 
 ```c
 /* 64-bit Small Code Model 下生成的 move_xx（beam_makeops.md:202-210） */
@@ -205,7 +205,7 @@ OpCase(move_xx): {
 }
 ```
 
-BeamAsm JIT 直接生成顺序执行的原生机器码，摆脱了解释器间接分派环，`jit/x86/ops.tab` 与 `jit/arm/ops.tab` 分别瘦身至 235 条（-29.64%）与 250 条（-25.15%） [[16]](https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/beam/jit/x86/ops.tab)：x86-64 砍掉 `move2_par`/`move3`/`move_call` 且保留 `init_yregs` 直接批量清零；ARM64 仅保留少数能合并 `ldp`/`stp` 成对访存的尾调融合。两后端共同保留的高收益变换是把 `select_val` 降维为 $`O(1)`$ 跳转表、$`O(\log n)`$ 二分或线性搜索，并在加载期借 `beam_load_map_key_sort()` 预排 Map 键序。
+BeamAsm JIT 直接生成顺序执行的原生机器码，摆脱了解释器间接分派环，`jit/x86/ops.tab` 与 `jit/arm/ops.tab` 分别瘦身至 235 条（-28.79%）与 250 条（-24.24%） [[16]](https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/beam/jit/x86/ops.tab)：x86-64 砍掉 `move2_par`/`move3`/`move_call` 且保留 `init_yregs` 直接批量清零；ARM64 仅保留少数能合并 `ldp`/`stp` 成对访存的尾调融合。两后端共同保留的高收益变换是把 `select_val` 降维为 $`O(1)`$ 跳转表、$`O(\log n)`$ 二分或线性搜索，并在加载期借 `beam_load_map_key_sort()` 预排 Map 键序。
 
 ![解释器与 BeamAsm 融合分化：分派压缩对原生码生成](assets/07-beam-isa-loader-registers/fig-06.svg)
 
@@ -353,7 +353,7 @@ case 'l': /* Floating point register. */
 
 [10] Erlang/OTP Team. `erts/emulator/beam/emu/emu_load.c` — Interpreter Emission & Byte-Offset Scaling (OTP 29.2, 2026) [https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/beam/emu/emu_load.c](https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/beam/emu/emu_load.c)
 
-[11] Erlang/OTP Team. `erts/emulator/beam/emu/ops.tab` — 334 Interpreter Superinstruction Rules (OTP 29.2, 2026) [https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/beam/emu/ops.tab](https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/beam/emu/ops.tab)
+[11] Erlang/OTP Team. `erts/emulator/beam/emu/ops.tab` — 330 Interpreter Superinstruction Rules (OTP 29.2, 2026) [https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/beam/emu/ops.tab](https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/beam/emu/ops.tab)
 
 [12] Erlang/OTP Team. `erts/emulator/beam/jit/asm_load.c` — JIT Loader, Float Scaling & `ErtsLiteralArea` (OTP 29.2, 2026) [https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/beam/jit/asm_load.c](https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/beam/jit/asm_load.c)
 

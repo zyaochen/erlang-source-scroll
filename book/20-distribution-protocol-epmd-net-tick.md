@@ -192,7 +192,7 @@ OTP 22 引入 `DFLAG_FRAGMENTS` 分布分片，在 OTP 29.2 中由 `ERTS_DIST_FR
 
 历史版本中，`net_kernel` 与 `global` 为免自身被挂起，用 `erlang:send(..., [nosuspend])` 遇忙 `spawn` 临时进程代发；如 `net_kernel.erl:1012–1015, 2945–2950` 注释所言，拥塞期这会制造派生风暴、二次拷贝与信号失序。OTP 25.3 引入 `process_flag(async_dist, true)`（`F_ASYNC_DIST`，`dist.c:3274` 置 `ignore_busy = 1`），OTP 29.2 的 `net_kernel` 与 `global` 默认启用，既免挂起又保序且零派生。业务进程不宜开启 `async_dist`，以免失去背压防 OOM 保护。
 
-下表由 `calc/20.py` 对比默认 1 MiB、16 MiB 与 RabbitMQ 默认 `128000` KiB（125 MiB [[28]](https://www.rabbitmq.com/docs/nettick)）的内存包络与排空时间：
+下表由 `calc/20.py` 对比默认 1 MiB、16 MiB 与 RabbitMQ 默认 `128000` KiB（125 MiB，`RABBITMQ_DISTRIBUTION_BUFFER_SIZE` [[28]](https://www.rabbitmq.com/docs/configure)）的内存包络与排空时间：
 
 | `+zdbbl` 配置 | 60 节点最坏上限（59 对端） | 80 节点最坏上限（79 对端） | 1 Gbps 满/半排空 | 100 Mbps 满/半排空 | 16 Mbps 满/半排空 |
 |---|---|---|---|---|---|
@@ -317,10 +317,10 @@ disconnect_ctrlr(Ctrlr, S0, Async) ->
 
 `Async = false` 遇上阻塞的 `tls_sender` 令全节点唯一 `net_kernel` 停摆，单条病态连接演变为全节点心跳雪崩。上游异步化前，TLS 集群脚本应避免对拥塞对端高频同步调 `erlang:disconnect_node/1`。
 
-### 5.3 【公开事故】60+ 节点全连接集群升级 OTP 25 遇 `+zdbbl` 1 MiB 触发派生风暴与 OOM 级联断连（`erlang/otp#6214` / `#6470`，2022）
+### 5.3 【公开事故】60+ 节点全连接集群升级 OTP 25 遇 `+zdbbl` 1 MiB 触发派生风暴与 OOM（`erlang/otp#6214` / `#6470`，2022，与 ERL-21 5.2 跨篇呼应）
 
-- **现象与一手证据**：2022 年 8 月与 11 月，Blitz App 工程师 `MikaAK` 在 `erlang/otp#6214` 与 `#6470` 报告，其 60+ 节点集群升 OTP 25 后频现 `global` 主动断连（`requested disconnect from node to prevent overlapping partition`）、`:global.sync` 挂起与节点 OOM；即便把 `net_setuptime` 扩至 30 s、将 1,048,576 B 的 `dist_buf_busy_limit` 翻倍，一次并发部署 10–15 台节点仍再度 OOM 被迫退回 OTP 24（期间还因漏写 `-kernel` 前缀致关闭开关静默失效）。
-- **机制根因与演进**：维护者 Rickard Green 指出，60+ 节点在 POP 模式下批量上下线触发 `global` 组播风暴（60 节点同时动 12 台单跳即 33,408 条），早期 OTP 25 的 `gns_volatile_send()` 采用 `[nosuspend]` + 遇忙 `spawn` 代发，默认 1 MiB 缓冲打满即触发海量派生与深拷贝 OOM。此类案例推动 OTP 25.3 引入 `process_flag(async_dist, true)`（OTP 29.2 `global.erl:774` 与 `net_kernel.erl:1015` 默认开启），并确立了 60+ 节点收紧发布批次与重估 `connect_all` 的基线。
+- **现象与跨篇视角分工**：2022 年 8 月与 11 月，Blitz App 工程师 `MikaAK` 在 `erlang/otp#6214` 与 `#6470` 报告 60+ 节点集群升 OTP 25 后频现 `global` 主动断连、`:global.sync` 挂起与批量部署 10–15 节点即 OOM（期间亦因漏写 `-kernel` 前缀致关闭开关静默失效）[[25]](https://github.com/erlang/otp/issues/6214)[[26]](https://github.com/erlang/otp/issues/6470)。`global` 防重叠分区多跳泛洪机理详见 [ERL-21 第 5.2 节](./21-mnesia-pg-global-consistency.md)；本节聚焦底层分布通道背压——即便将默认 1,048,576 B 的 `dist_buf_busy_limit` 翻倍，60 节点并发变动 12 台仅单跳组播即达 33,408 条（含中继转发更达百万级），早期 OTP 25 的 `[nosuspend]` + 遇忙 `spawn` 代发在 1 MiB 缓冲打满后引爆派生与深拷贝 OOM。
+- **演进修复**：该案推动 OTP 25.3 引入 `process_flag(async_dist, true)`（OTP 29.2 `global.erl:774` 与 `net_kernel.erl:1015` 默认开启），并确立了 60+ 节点收紧发布批次与重估 `connect_all` 的基线。
 
 ### 5.4 【示意】80 节点集群大二进制突发与 `+zdbbl` 背压引发业务雪崩的量化算例
 
@@ -412,7 +412,7 @@ disconnect_ctrlr(Ctrlr, S0, Async) ->
 
 [27] C. S. Meiklejohn, H. Miller, P. Alvaro. PARTISAN: Scaling the Distributed Actor Runtime (USENIX ATC '19, 2019) [https://www.usenix.org/conference/atc19/presentation/meiklejohn](https://www.usenix.org/conference/atc19/presentation/meiklejohn)
 
-[28] RabbitMQ. Inter-node Communication Heartbeats (`net_ticktime`) & Distribution Buffer Tuning (2025–2026) [https://www.rabbitmq.com/docs/nettick](https://www.rabbitmq.com/docs/nettick)
+[28] RabbitMQ. Configuration & `RABBITMQ_DISTRIBUTION_BUFFER_SIZE` (`128000` KiB) (2025–2026) [https://www.rabbitmq.com/docs/configure](https://www.rabbitmq.com/docs/configure)
 
 ---
 

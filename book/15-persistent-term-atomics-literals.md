@@ -51,7 +51,7 @@ GC 与拷贝靠 `erts_is_literal()`（`global.h:1572–1588`、`erl_alloc.h:336�
 
 - **64-bit Unix**：`erts_literal_mmapper` 预留 1 GiB 连续未提交虚拟区（`ERTS_LITERAL_VIRTUAL_AREA_SIZE = 1024 MiB`，可由 `+MIscs <MB>` 调整），未触碰页不占 RSS，`erts_is_literal()` 退化为一次 `ErtsInArea(ptr, erts_literals_start, erts_literals_size)` 范围比较 [[21]](https://www.erlang.org/doc/apps/erts/erts_alloc.html)。
 - **64-bit Windows 与 DEBUG**：启用指针第 2 位 `TAG_LITERAL_PTR = 0x4` [[14]](https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/beam/erl_term.h)，由 `erts_set_literal_tag()` 打标，判定仅测 `tptr & 0x4`。
-- **32-bit 平台**：按需映射 256 KiB 对齐块，以 256 词位图 `erts_literal_vspace_map` 判定。
+- **32-bit 平台**：按需映射 256 KiB 对齐块，以 512 词位图 `erts_literal_vspace_map` 判定。
 
 1 GiB 虚拟空间是硬上限，超限即中止并报 `literal_alloc: Cannot allocate N bytes of memory (of type "literal")` [[23]](https://github.com/erlang/otp/issues/7542)；`erlang/otp#7542` 解释默认值源于 OpenBSD 等系统的虚拟映射限制，大容量需在启动前配 `+MIscs 2048` 等参数，运行期不可扩容 [[18]](https://www.erlang.org/doc/apps/erts/persistent_term.html)。
 
@@ -255,7 +255,7 @@ failed_to_start_app, app: emqx_bridge
 | `emqx_bridge_app:start/2` 中位耗时 | 932.5 ms | 9.4 ms | 提速 99.2 倍 |
 | 节点就绪中位时间 | 5.49 s | 4.85 s | 缩短 0.64 s |
 
-2026 年 9 月 `emqx/emqx#18865` 亦将限流组注册与桶写入合并为单次 `persistent_term` 写，消除新建限流组因二次覆写引发的全局字面量扫描 [[26]](https://github.com/emqx/emqx/pull/18865)。启动与注册路径聚合单写、配合 OTP 28.4 `put_new/2` 判重，可从源头堵住重复重写风暴。
+2026 年 9 月 EMQX 曾提出 `emqx/emqx#18865`（未合入关闭），拟将限流组注册与桶写入合并为单次 `persistent_term` 写以消除二次覆写引发的全局字面量扫描 [[26]](https://github.com/emqx/emqx/pull/18865)；最终合入的 `#18809` 改以创建时写入两个独立新键（新键插入不触发字面量 GC）化解该问题。启动与注册路径聚合单写、配合 OTP 28.4 `put_new/2` 判重，可从源头堵住重复重写风暴。
 
 ### 5.2 【公开事故】Erlang/OTP 共享拷贝与压缩 ETS 漏计魔术引用致 `atomics`/`counters` 提前回收（`erlang/otp#5271` & `#7444`，2021–2023）
 

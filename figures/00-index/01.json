@@ -1,0 +1,61 @@
+{
+  "type": "evolution_chain",
+  "title": "BEAM 六代跃迁：从单核解释器走到原生 JIT 与现代 OTP 29",
+  "width": 1300,
+  "steps": [
+    {
+      "era": "1986–1998",
+      "title": "JAM 与经典 BEAM",
+      "problem": "电信交换机要软实时并发与隔离故障，OS 线程重且共享内存易连坐",
+      "breakthrough": "轻量进程每进程独立堆、异步消息与监督树；从栈机 JAM 迁至寄存器 BEAM",
+      "new_pain": "单核调度器与共享全局锁无法扩展到多核服务器；热更全局 STW",
+      "tone": "amber"
+    },
+    {
+      "era": "R11B–R16B",
+      "title": "SMP 多核与非阻塞加载",
+      "problem": "多核服务器上全局运行队列争用剧烈；热更新停顿全节点调度器",
+      "breakthrough": "每核独立 Run Queue 与负载均衡、erts_alloc 多分配器、两阶段无锁代码加载",
+      "new_pain": "耗时 NIF/BIF 仍堵死普通调度器；大消息阻塞分布网心跳",
+      "tone": "amber"
+    },
+    {
+      "era": "OTP 17–21",
+      "title": "Map、Dirty 与去中心化",
+      "problem": "Record 难以动态扩展；重 C 调用引发调度器崩塌；ETS 与 I/O 锁竞争高",
+      "breakthrough": "Flatmap/HAMT 原生 Map、Dirty CPU/IO 隔离池、分级时间轮、persistent_term 与 CA-Tree",
+      "new_pain": "线程化解释器间接跳转仍限制单核吞吐；无序 Link 协议存边界竞态",
+      "tone": "blue"
+    },
+    {
+      "era": "OTP 22–24",
+      "title": "BeamAsm JIT 与有序信号",
+      "problem": "分布网大包 HOL 阻断心跳；传统解释器算力逼近天花板；别名/链接缺形式证明",
+      "breakthrough": "64 KiB 分布分片、BeamAsm x86-64/ARM64 模板 JIT、TLA+ 证明新 Link 协议与 Process Alias",
+      "new_pain": "全局唯一 tracer 冲突；非传递网络分区仍可撕裂 global 注册表",
+      "tone": "blue"
+    },
+    {
+      "era": "OTP 25–27",
+      "title": "类型引导 JIT 与隔离追踪",
+      "problem": "JIT 缺跨指令类型提示；位串旧表示开销高；线上并发追踪互相踩踏",
+      "breakthrough": "SSA 类型引导 JIT、OTP 25 POP 防脑裂、OTP 27 位串重构与 Trace Sessions 多会话隔离",
+      "new_pain": "邮箱积压仍缺高优插队通道；高密度空闲连接休眠仍需栈回收协作",
+      "tone": "blue"
+    },
+    {
+      "era": "OTP 28–29.2",
+      "title": "优先消息与安全原生记录",
+      "problem": "控面指令易被海量数据消息饿死；静态记录缺类型校验；Crash Dump 明文外泄",
+      "breakthrough": "EEP 76 优先消息、hibernate/0、EEP 79 Native Records、data_publisher 与加密 Crash Dump",
+      "new_pain": "全书以 Erlang/OTP 29.2（ERTS 17.1.3，commit 4a11817e5a）为一手源码基线",
+      "tone": "green"
+    }
+  ],
+  "sticky_notes": [
+    {
+      "text": "BEAM 四十年演进始终锚定一条底线：宁可多拷贝一次消息、多付出一层间接指针，也不让单个进程、单次 GC 或单条 C 调用拖垮整个节点的软实时尾延迟。",
+      "tone": "purple"
+    }
+  ]
+}
