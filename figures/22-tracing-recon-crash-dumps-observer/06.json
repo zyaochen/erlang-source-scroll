@@ -1,0 +1,61 @@
+{
+  "type": "matrix_diff",
+  "title": "微状态统计七态与十五态对照：零锁采样精准归因",
+  "subtitle": "同样表现为 OS top 80.0% 忙碌的 16 核节点，msacc 可拆出截然不同的真实 CPU 瓶颈",
+  "badge": "CPU 归因矩阵",
+  "width": 1220,
+  "name_col_width": 184,
+  "name_col_title": "生产画像",
+  "columns": ["默认 7 态可见信号", "扩展 15 态细分信号", "emulator 有效占比", "首要处置动作"],
+  "rows": [
+    {
+      "name": "A. 健康业务计算",
+      "subtitle": "top 80% / sleep 20%",
+      "badge": "理想态",
+      "tone": "green",
+      "cells": [
+        "emulator 68%, gc 4%, check_io 3%, aux 2%",
+        "业务执行主导，alloc/ets/busy_wait 均低于 3%",
+        "68.0% / 80.0% = 85.0%",
+        "按容量水位横向扩容或优化热点算法"
+      ]
+    },
+    {
+      "name": "B. 忙等自旋虚高",
+      "subtitle": "+sbwt medium 默认",
+      "badge": "容器陷阱",
+      "tone": "amber",
+      "cells": [
+        "7 态下忙等并入 other/sleep 边界，极易误判",
+        "busy_wait 52.0%, emulator 仅 16.0%",
+        "16.0% / 80.0% = 20.0%",
+        "容器设 +sbwt none +sbwtdcpu none +sbwtdio none"
+      ]
+    },
+    {
+      "name": "C. GC 颠簸风暴",
+      "subtitle": "大堆与频繁晋升",
+      "badge": "内存抖动",
+      "tone": "red",
+      "cells": [
+        "gc 升至 48.0%, emulator 降至 22.0%",
+        "gc 26.0% + gc_full 22.0% + alloc 6.0% = 54.0%",
+        "22.0% / 80.0% = 27.5%",
+        "查 large_heap/long_gc，调 min_heap_size 与 hibernate"
+      ]
+    },
+    {
+      "name": "D. 锁争用与延迟释放",
+      "subtitle": "热 ETS / 跨核归还",
+      "badge": "隐藏热点",
+      "tone": "purple",
+      "cells": [
+        "aux 18.0% + other/emulator 异常偏高",
+        "ets 30.0% + aux 18.0% + check_io 8.0%",
+        "18.0% / 80.0% = 22.5%",
+        "开 write_concurrency:auto 与 decentralized_counters"
+      ]
+    }
+  ],
+  "note": "来源：OTP 29.2 erl_msacc.h（7 态 vs 15 态）、erl_msacc.c、calc/22.py。"
+}

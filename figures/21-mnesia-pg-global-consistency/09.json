@@ -1,0 +1,32 @@
+{
+  "type": "spacetime",
+  "title": "十节点集群故障对照：丢链泛洪风暴与局部增量收敛",
+  "subtitle": "同一次 3 节点滚动重启下，global 防重叠分区激增 756 条控制消息，pg 仅局部清理零广播",
+  "badge": "故障对照",
+  "width": 1180,
+  "lane_height": 96,
+  "nodes": [
+    {"id": "churn", "label": "重启批次 (3 节点)", "role": "未调 global:disconnect/0", "tone": "red", "icon": "crash"},
+    {"id": "gns", "label": "global_name_server", "role": "防重叠分区默认开启", "tone": "amber", "icon": "bolt"},
+    {"id": "surv", "label": "存活 7 节点", "role": "互转 lost_connection", "tone": "blue", "icon": "server"},
+    {"id": "pg", "label": "pg / data_publisher", "role": "每节点独立 Scope 进程", "tone": "green", "icon": "crown"}
+  ],
+  "events": [
+    {"node": "gns", "t": 3.0, "kind": "dot", "label": "泛洪 756 条 (60节点达120万)", "tone": "red"},
+    {"node": "surv", "t": 5.3, "kind": "dot", "label": "误判互踢 / global:sync 卡顿", "tone": "amber"},
+    {"node": "pg", "t": 7.3, "kind": "commit", "label": "仅本地删离群进程 (0 广播)", "pos": "above", "tone": "green"},
+    {"node": "pg", "t": 9.1, "kind": "commit", "label": "nodeup 发 discover 差量对齐", "pos": "above", "tone": "teal"}
+  ],
+  "messages": [
+    {"from": "churn", "to": "gns", "t1": 0.6, "t2": 1.6, "label": "3 节点骤停 -> 7x3 次 nodedown", "mono": true, "tone": "red"},
+    {"from": "gns", "to": "surv", "t1": 1.8, "t2": 2.9, "label": "gns_volatile_multicast lost_connection", "mono": true, "tone": "amber"},
+    {"from": "surv", "to": "surv", "t1": 3.2, "t2": 4.4, "label": "全存活节点二次泛洪 (756 条消息)", "tone": "red", "dashed": true},
+    {"from": "surv", "to": "gns", "t1": 4.6, "t2": 5.5, "label": "若夹杂单链抖动则互发 remove_connection", "mono": true, "tone": "amber"},
+    {"from": "churn", "to": "pg", "t1": 6.1, "t2": 7.1, "label": "对端进程 {'DOWN', peer} 触发本地 data_diff", "mono": true, "tone": "green"},
+    {"from": "churn", "to": "pg", "t1": 7.8, "t2": 8.9, "label": "节点重启后 discover -> local_data 增量同步", "mono": true, "tone": "teal"}
+  ],
+  "callouts": [
+    {"node": "surv", "t": 5.8, "text": "N=60 节点同时骤停 10 节点时，防重叠分区丢链泛洪增至 1,200,500 条消息，直击 erlang/otp#6470 的 OOM 根因；滚动发布前调 global:disconnect/0 可避开泛洪。", "side": "bottom", "tone": "amber"}
+  ],
+  "note": "来源：OTP 29.2 global.erl:1470-1545、data_publisher.erl:208-274、OTP #6470 与 calc/21.py"
+}

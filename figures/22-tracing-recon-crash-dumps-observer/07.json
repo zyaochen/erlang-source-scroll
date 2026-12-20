@@ -1,0 +1,73 @@
+{
+  "type": "log_tape",
+  "title": "崩溃转储分层写入与加密头：启动预封装密钥防失败",
+  "subtitle": "OTP 29 erl_crash_dump.c 用三层 LayeredWriter 串联字节限额、AES-256-CBC 流加密与 64 KiB 缓冲",
+  "badge": "转储格式",
+  "width": 1280,
+  "panels": [
+    {
+      "label": "(a) OTP 29 加密头 ENC0（明文首写）+ 三层 LayeredWriter 写入管线",
+      "replicas": [
+        {
+          "label": "ENC0 头部",
+          "role": "启动期预构建",
+          "icon": "crown",
+          "tone": "purple",
+          "commit_idx": 4,
+          "entries": [
+            {"idx": 1, "term": 0, "cmd": "ENC0 (4 B)", "state": "committed"},
+            {"idx": 2, "term": 0, "cmd": "IV (16 B)", "state": "committed"},
+            {"idx": 3, "term": 0, "cmd": "len LE (2 B)", "state": "committed"},
+            {"idx": 4, "term": 0, "cmd": "KEM (256-1568 B)", "state": "committed"}
+          ]
+        },
+        {
+          "label": "LayeredWriter",
+          "role": "流式 128 B 块",
+          "icon": "server",
+          "tone": "blue",
+          "commit_idx": 3,
+          "entries": [
+            {"idx": 1, "term": 1, "cmd": "Outer: BYTES 限额", "state": "committed"},
+            {"idx": 2, "term": 1, "cmd": "Mid: AES-256-CBC", "state": "committed"},
+            {"idx": 3, "term": 1, "cmd": "Base: 64 KiB fp", "state": "committed"}
+          ]
+        }
+      ],
+      "callout": "RSA-2048 头部 278 B、ML-KEM-768 头部 1,110 B；明文 AES 密钥初始化后立即 OPENSSL_cleanse 擦除"
+    },
+    {
+      "label": "(b) =erl_crash_dump:0.5 正文十段写入顺序（触达 BYTES 限额立即写 =abort 退出）",
+      "replicas": [
+        {
+          "label": "前段摘要",
+          "role": "高价值优先",
+          "icon": "server",
+          "tone": "green",
+          "commit_idx": 4,
+          "entries": [
+            {"idx": 1, "term": 5, "cmd": "Slogan/Thread", "state": "committed"},
+            {"idx": 2, "term": 5, "cmd": "Schedulers", "state": "committed"},
+            {"idx": 3, "term": 5, "cmd": "Memory/Alloc", "state": "committed"},
+            {"idx": 4, "term": 5, "cmd": "Proc/Port/ETS", "state": "committed"}
+          ]
+        },
+        {
+          "label": "尾部深转储",
+          "role": "体积膨胀大户",
+          "icon": "server",
+          "tone": "amber",
+          "commit_idx": 2,
+          "entries": [
+            {"idx": 5, "term": 5, "cmd": "Mods + Funs", "state": "committed"},
+            {"idx": 6, "term": 5, "cmd": "Heap / Stack", "state": "conflict"},
+            {"idx": 7, "term": 5, "cmd": "Lits + Bins", "state": "conflict"},
+            {"idx": 8, "term": 5, "cmd": "=atoms / =end", "state": "pending"}
+          ]
+        }
+      ],
+      "callout": "16 GiB 节点全量转储膨胀至 34.41 GiB（50 MiB/s 需 704.6 s），截断时前半段摘要仍可定位死因"
+    }
+  ],
+  "note": "来源：OTP 29.2 erl_crash_dump.c、break.c、erl_process_dump.c、calc/22.py。"
+}

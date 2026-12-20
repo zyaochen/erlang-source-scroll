@@ -1,0 +1,27 @@
+{
+  "type": "decision_tree",
+  "title": "分布状态组件选型树：先判一致语义与容量再定引擎",
+  "subtitle": "把强一致控制面、海量持久化业务与临时成员发现彻底拆层，避开 DETS 与 Mnesia 脑裂陷阱",
+  "badge": "架构选型",
+  "width": 1240,
+  "nodes": [
+    {"id": "q1", "kind": "question", "label": "数据是否只需进程存活期可见、允许短暂最终一致？"},
+    {"id": "o_pg", "kind": "recommend", "label": "采用 OTP 23–29 pg / data_publisher", "detail": "按业务切 Scope 隔离覆盖网，本地 ETS 无锁读 + 增量广播，天然容忍分区重连自收敛", "tone": "green"},
+    {"id": "q2", "kind": "question", "label": "强一致数据是否超过百兆或需复杂查询与高写入？"},
+    {"id": "o_ext", "kind": "recommend", "label": "外置专业数据库（PostgreSQL / FoundationDB / TiKV）", "detail": "避开 BEAM 堆内存压力、DETS 2 GiB 硬天花板与全连接网状扩展瓶颈", "tone": "blue"},
+    {"id": "q3", "kind": "question", "label": "是否容忍公有云网络分区且要求分区后自动安全收敛？"},
+    {"id": "o_raft", "kind": "recommend", "label": "采用 Ra / Khepri（Raft 多数派状态机）", "detail": "单 Leader 序列化写 + 多数派提交，少数派停写防脑裂，重连自动增量追平（RabbitMQ 4.3 路线）", "tone": "teal"},
+    {"id": "o_mnesia", "kind": "recommend", "label": "仅限小集群局域网静态元数据用 Mnesia disc_copies", "detail": "限 ≤5 节点稳定局域网，配 majority=true 与外部选主演练，避免增长型表用 disc_only_copies", "tone": "amber"},
+    {"id": "warn_anti", "kind": "antipattern", "label": "反模式：跨区 10+ 节点混用 Mnesia + global 存热业务", "detail": "Wait-Die 重试风暴 + 双向宕机脑裂 + 防重叠分区 O(N^2) 断连泛洪叠加放大", "tone": "red"}
+  ],
+  "edges": [
+    {"from": "q1", "to": "o_pg", "label": "是（成员路由 / 订阅）", "tone": "green"},
+    {"from": "q1", "to": "q2", "label": "否（需强一致持久化）", "tone": "blue"},
+    {"from": "q2", "to": "o_ext", "label": "是（GB–TB 级业务）", "tone": "blue"},
+    {"from": "q2", "to": "q3", "label": "否（MB 级控制面元数据）", "tone": "teal"},
+    {"from": "q3", "to": "o_raft", "label": "是（云上生产推荐）", "tone": "teal"},
+    {"from": "q3", "to": "o_mnesia", "label": "否（受控静态小网）", "tone": "amber"},
+    {"from": "o_mnesia", "to": "warn_anti", "label": "典型误用", "tone": "red"}
+  ],
+  "note": "来源：OTP 29.2 mnesia / global / pg / data_publisher 源码与 RabbitMQ 4.3 Khepri 演进实践"
+}

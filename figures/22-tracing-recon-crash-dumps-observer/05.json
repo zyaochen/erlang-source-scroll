@@ -1,0 +1,38 @@
+{
+  "type": "quorum_ring",
+  "mode": "quorum",
+  "title": "多会话追踪隔离边界：按会话分流防工具互相踩踏",
+  "subtitle": "同一业务进程可挂载多条 ErtsTracerRef，各自路由到独立 Tracer、Port 或 erl_tracer NIF",
+  "badge": "隔离拓扑",
+  "width": 1160,
+  "body_height": 460,
+  "nodes": [
+    {"id": "proc", "label": "被追踪进程", "tag": "GenericBp 链", "angle": -90, "tone": "purple", "icon": "crown"},
+    {"id": "s0", "label": "session_0", "tag": "旧 API 兼容", "angle": -18, "tone": "slate", "icon": "server"},
+    {"id": "s1", "label": "Session A", "tag": "APM / sysmon", "angle": 54, "tone": "blue", "icon": "server"},
+    {"id": "s2", "label": "Session B", "tag": "recon_trace", "angle": 126, "tone": "green", "icon": "server"},
+    {"id": "s3", "label": "Session C", "tag": "erl_tracer NIF", "angle": 198, "tone": "amber", "icon": "server"}
+  ],
+  "groups": [
+    {"label": "异步邮箱 / sys_msg_dispatcher 路径", "members": ["proc", "s0", "s1"], "tone": "blue"},
+    {"label": "限流 / 零拷贝快路径", "members": ["proc", "s2", "s3"], "tone": "green"}
+  ],
+  "edges": [
+    {"from": "proc", "to": "s1", "label": "trace:system/3", "tone": "blue", "curve": 14},
+    {"from": "proc", "to": "s2", "label": "令牌桶限流", "tone": "green", "curve": -16},
+    {"from": "proc", "to": "s3", "label": "同步 NIF 过滤", "tone": "amber", "dashed": true, "curve": 18}
+  ],
+  "side_notes": [
+    {
+      "title": "多会话解绑单点冲突",
+      "text": "OTP 27 前全节点共用 session_0，手工 dbg 会直接顶掉线上 APM 或 etop。多会话下每个工具独立启停，互不覆写断点与标志。",
+      "tone": "blue"
+    },
+    {
+      "title": "投递背压警示",
+      "text": "普通 Tracer 进程接收异步拷贝消息；高吞吐场景改用 dbg:trace_port/2 回绕文件或 erl_tracer C NIF 原地过滤。",
+      "tone": "amber"
+    }
+  ],
+  "note": "来源：OTP 29.2 erl_trace.h、erl_trace.c、lib/kernel/src/trace.erl。"
+}

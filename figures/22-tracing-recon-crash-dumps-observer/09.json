@@ -1,0 +1,30 @@
+{
+  "type": "spacetime",
+  "title": "无限制追踪与限流对照：秒级打爆邮箱对比安全熔断",
+  "subtitle": "64 核路由节点 250k calls/s + return_trace（1.5 KiB/条）下两种追踪路径的 15 秒演化",
+  "badge": "算例对照",
+  "width": 1220,
+  "lane_height": 94,
+  "nodes": [
+    {"id": "hot", "label": "热点路由进程", "role": "250k calls/s", "tone": "purple", "icon": "server"},
+    {"id": "dbg", "label": "裸 dbg Tracer", "role": "TTY 4k msg/s", "tone": "red", "icon": "crash"},
+    {"id": "recon", "label": "recon_trace", "role": "{20, 100} 令牌桶", "tone": "green", "icon": "crown"},
+    {"id": "node", "label": "RAM 8 GiB 余量", "role": "32 GiB / RSS 24 GiB", "tone": "amber", "icon": "clock"}
+  ],
+  "events": [
+    {"node": "dbg", "t": 2.0, "t2": 7.5, "kind": "gc_pause", "label": "净堆积 726.56 MiB/s", "pos": "above", "tone": "red"},
+    {"node": "node", "t": 7.8, "kind": "crash", "label": "t=11.28s 耗尽 8 GiB OOM", "tone": "red"},
+    {"node": "recon", "t": 1.6, "kind": "dot", "label": "100 ms 放行 20 条即熔断", "tone": "green"},
+    {"node": "recon", "t": 4.2, "kind": "dot", "label": "自动 clear() 卸载断点", "tone": "green"}
+  ],
+  "messages": [
+    {"from": "hot", "to": "dbg", "t1": 0.6, "t2": 1.9, "label": "500k msg/s (732.42 MiB/s)", "mono": true, "tone": "red"},
+    {"from": "dbg", "to": "node", "t1": 5.5, "t2": 7.6, "label": "堆外片段撑爆 8.0 GiB", "tone": "red", "dashed": true},
+    {"from": "hot", "to": "recon", "t1": 0.8, "t2": 1.5, "label": "仅转交 200 msg/s (0.29 MiB/s)", "mono": true, "tone": "green"},
+    {"from": "recon", "to": "hot", "t1": 2.8, "t2": 4.0, "label": "越限立即 session_destroy", "tone": "green"}
+  ],
+  "callouts": [
+    {"node": "node", "t": 3.8, "text": "若由 erts_alloc OOM 触发转储：44.40 GiB @ 150 MiB/s 需 303.1 s；配 BYTES=512 MiB 仅需 3.41 s。", "side": "bottom", "tone": "amber"}
+  ],
+  "note": "来源：calc/22.py 第 5.4 节示意算例（所有数值与脚本输出一致）。"
+}

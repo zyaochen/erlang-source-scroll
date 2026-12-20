@@ -1,0 +1,33 @@
+{
+  "type": "spacetime",
+  "title": "EPMD 发现与新版握手：64 位标志与摘要鉴权",
+  "subtitle": "节点先向本机 EPMD 4369 领 32 位 creation，连接时以 {packet,2} 交换 N 帧与 MD5 摘要再切 {packet,4}",
+  "badge": "发现与握手",
+  "width": 1220,
+  "lane_height": 96,
+  "nodes": [
+    {"id": "na", "label": "Node A (发起方)", "role": "inet_tcp_dist + dist_util", "tone": "blue", "icon": "server"},
+    {"id": "epmdb", "label": "Host B EPMD", "role": "TCP 4369 select()", "tone": "amber", "icon": "crown"},
+    {"id": "nb", "label": "Node B (接收方)", "role": "监听 dist 端口", "tone": "green", "icon": "server"},
+    {"id": "nk", "label": "net_kernel / ERTS", "role": "setnode/3 与 sys_dist", "tone": "teal", "icon": "bolt"}
+  ],
+  "events": [
+    {"node": "epmdb", "t": 1.6, "kind": "dot", "label": "ALIVE2_X_RESP creation", "tone": "amber"},
+    {"node": "nb", "t": 5.0, "kind": "commit", "label": "校验 MD5(Cookie|ChA)", "pos": "above", "tone": "green"},
+    {"node": "nk", "t": 8.6, "kind": "commit", "label": "切 {packet,4} 入 con_loop", "pos": "above", "tone": "teal"}
+  ],
+  "messages": [
+    {"from": "nb", "to": "epmdb", "t1": 0.6, "t2": 1.4, "label": "ALIVE2_REQ('x') 端口+vsn6", "mono": true, "tone": "amber"},
+    {"from": "na", "to": "epmdb", "t1": 1.9, "t2": 2.7, "label": "PORT2_REQ('z') 查 Node B", "mono": true, "tone": "blue"},
+    {"from": "epmdb", "to": "na", "t1": 2.8, "t2": 3.5, "label": "PORT2_RESP('w') 端口+版本", "mono": true, "tone": "amber"},
+    {"from": "na", "to": "nb", "t1": 3.8, "t2": 4.4, "label": "'N' Flags:64 Creation:32 Name", "mono": true, "tone": "blue"},
+    {"from": "nb", "to": "na", "t1": 4.6, "t2": 5.3, "label": "status 'ok' + 'N' ChA:32", "mono": true, "tone": "green"},
+    {"from": "na", "to": "nb", "t1": 5.6, "t2": 6.4, "label": "'r' ChB:32 MD5(Cookie|ChA)", "mono": true, "tone": "blue"},
+    {"from": "nb", "to": "na", "t1": 6.7, "t2": 7.5, "label": "'a' MD5(Cookie|ChB)", "mono": true, "tone": "green"},
+    {"from": "na", "to": "nk", "t1": 7.8, "t2": 8.4, "label": "erlang:setnode/3 + nodeup", "mono": true, "tone": "teal"}
+  ],
+  "callouts": [
+    {"node": "nb", "t": 6.8, "text": "握手期固定 {packet,2}；鉴权通过后先 setnode 再切 {packet,4} 与 {deliver,port}，明文 TCP 不加密负载。", "side": "bottom", "tone": "blue"}
+  ],
+  "note": "来源：OTP 29.2 epmd_srv.c:789-872、dist_util.erl:501-740 与 inet_tcp_dist.erl:110-143"
+}

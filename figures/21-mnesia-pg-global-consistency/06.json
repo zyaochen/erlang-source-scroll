@@ -1,0 +1,61 @@
+{
+  "type": "matrix_diff",
+  "title": "注册与进程组四方案对照：锁范围、一致语义与拐点",
+  "subtitle": "global 用全网同步锁换单点唯一性；OTP 23–29 pg 放弃全局锁与空组，靠增量广播横向扩展",
+  "badge": "协议对照",
+  "width": 1240,
+  "name_col_width": 190,
+  "name_col_title": "分布命名机制",
+  "columns": ["锁与同步协议", "一致性与冲突处置", "单次写 / 节点崩溃消息", "典型规模与局限"],
+  "rows": [
+    {
+      "name": "global",
+      "subtitle": "global_name_server",
+      "badge": "强一致全局锁",
+      "tone": "blue",
+      "cells": [
+        "先锁 the_boss 再锁全网 N 节点，冲突指数退避至 8 s",
+        "强一致全网唯一；分区合并默认 random_exit_name 杀其一",
+        "注册 6N-4 条；OTP 25 断链泛洪达 2(N-2)N 条",
+        "≤30 节点稀疏单点；60+ 节点滚动发布易遇泛洪 OOM"
+      ]
+    },
+    {
+      "name": "global_group",
+      "subtitle": "命名空间切分",
+      "badge": "子网隔离",
+      "tone": "amber",
+      "cells": [
+        "将集群静态划分为互不相交的独立 global 子组",
+        "组内保持 global 强一致，跨组只读查询不保证线性",
+        "同步与丢链泛洪收敛在单子组节点数 G 内",
+        "需全节点配置严格一致，且故障转移跨组难治理"
+      ]
+    },
+    {
+      "name": "pg2（OTP 24 移除）",
+      "subtitle": "历史进程组",
+      "badge": "历史反模式",
+      "tone": "red",
+      "cells": [
+        "依赖 global:trans 全局锁同步组创建与成员变更",
+        "支持空组导致脑裂合并复活已删组，允许远端入组",
+        "每次 join/leave 均走全网同步锁与跨节点监控",
+        "百节点与高频成员变动下锁争用拖垮全集群"
+      ]
+    },
+    {
+      "name": "pg（OTP 23–29）",
+      "subtitle": "data_publisher 驱动",
+      "badge": "无锁最终一致",
+      "tone": "green",
+      "cells": [
+        "无全局锁，按 Scope 建独立覆盖网与读并发 ETS",
+        "强最终一致；仅本地进程可入组，无空组概念，自动收敛",
+        "入组仅发 M-1 条异步增量；远端宕机 0 广播本地清理",
+        "适合高频连接路由、事件订阅与 100+ 节点集群"
+      ]
+    }
+  ],
+  "note": "来源：OTP 29.2 global.erl / global_group.erl / pg.erl / data_publisher.erl、PR #2524 / #10426 与 calc/21.py"
+}

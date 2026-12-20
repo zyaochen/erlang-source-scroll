@@ -1,0 +1,61 @@
+{
+  "type": "matrix_diff",
+  "title": "四类存储副本对照：内存、落盘与 2 GiB 硬顶",
+  "subtitle": "Mnesia 三种副本类型在 ETS/disk_log/DETS 上各取权衡，Khepri 则改用 Ra/Raft 日志状态机",
+  "badge": "存储对照",
+  "width": 1240,
+  "name_col_width": 185,
+  "name_col_title": "存储方案",
+  "columns": ["底层数据结构", "容量与持久边界", "分区表现与恢复", "典型适用边界"],
+  "rows": [
+    {
+      "name": "ram_copies",
+      "subtitle": "纯内存 ETS",
+      "badge": "低延迟无盘",
+      "tone": "blue",
+      "cells": [
+        "内存 ETS 表，无 .DCD/.DCL/.DAT 文件",
+        "受节点 RAM 限制，重启需从他节点全量拉表",
+        "分区后双方继续写，恢复靠人工删一边重拉",
+        "可重建临时会话、短周期路由表"
+      ]
+    },
+    {
+      "name": "disc_copies",
+      "subtitle": "ETS + DCD/DCL",
+      "badge": "内存读写落盘",
+      "tone": "teal",
+      "cells": [
+        "全量热数据在 ETS，写盘走 LATEST.LOG 与 DCL/DCD",
+        "受 RAM 限制（不受 DETS 2 GiB 约束），启动需重放",
+        "双向记宕机报 inconsistent_database，绝不自愈",
+        "百兆级小规模配置、schema 与内部状态"
+      ]
+    },
+    {
+      "name": "disc_only_copies",
+      "subtitle": "DETS (.DAT)",
+      "badge": "2 GiB 硬天花板",
+      "tone": "red",
+      "cells": [
+        "磁盘哈希表 + 32 阶伙伴分配器，写缓存滞留",
+        "单文件硬顶 2^31 B，扣 50 MB 空闲表余 1.953 GiB",
+        "超限静默丢写且重启修表报 no_more_space_on_file",
+        "已不推荐用于增长型业务；须分片或迁外部库"
+      ]
+    },
+    {
+      "name": "Khepri (Ra / Raft)",
+      "subtitle": "RabbitMQ 4.3 唯一",
+      "badge": "多数派自愈",
+      "tone": "green",
+      "cells": [
+        "内存树状状态机 + Ra WAL 顺序日志 + 快照",
+        "元数据驻留 RAM，写盘顺序追加无 2 GiB 文件顶",
+        "少数派拒写防脑裂，重连后自动按 Raft 日志追平",
+        "集群拓扑、策略、权限等强一致控制面元数据"
+      ]
+    }
+  ],
+  "note": "来源：OTP 29.2 mnesia.hrl / mnesia_dumper.erl / dets_utils.erl:470 与 RabbitMQ Metadata Store 文档"
+}

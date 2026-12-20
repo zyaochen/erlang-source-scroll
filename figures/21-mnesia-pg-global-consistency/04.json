@@ -1,0 +1,34 @@
+{
+  "type": "spacetime",
+  "title": "锁冲突与重型 2PC 时序：新事务让路与三轮落盘",
+  "subtitle": "Wait-Die 按 tid 序号迫使新事务立刻中止重试；非对称或 schema 写走三轮重型提交协议",
+  "badge": "事务时序",
+  "width": 1180,
+  "lane_height": 96,
+  "nodes": [
+    {"id": "t_old", "label": "老事务 Tid=10", "role": "协调者 (低序号优先)", "tone": "blue", "icon": "crown"},
+    {"id": "t_new", "label": "新事务 Tid=11", "role": "竞争者 (高序号让路)", "tone": "red", "icon": "bolt"},
+    {"id": "lock", "label": "mnesia_locker", "role": "ETS 锁表与 Wait-Die", "tone": "amber", "icon": "clock"},
+    {"id": "part", "label": "远端副本 mnesia_tm", "role": "参与者 (2PC 落盘)", "tone": "green", "icon": "server"}
+  ],
+  "events": [
+    {"node": "lock", "t": 2.3, "kind": "dot", "label": "Tid 11 > 10 拒入队", "tone": "red"},
+    {"node": "part", "t": 5.3, "kind": "dot", "label": "写 presume_abort", "tone": "amber"},
+    {"node": "part", "t": 7.1, "kind": "commit", "label": "写 unclear 状态", "pos": "above", "tone": "blue"},
+    {"node": "part", "t": 9.0, "kind": "commit", "label": "写 committed 生效", "pos": "above", "tone": "green"}
+  ],
+  "messages": [
+    {"from": "t_old", "to": "lock", "t1": 0.6, "t2": 1.4, "label": "wlock(Tid=10, {Tab,K}) -> granted", "mono": true, "tone": "blue"},
+    {"from": "t_new", "to": "lock", "t1": 1.7, "t2": 2.2, "label": "wlock(Tid=11, {Tab,K})", "mono": true, "tone": "red"},
+    {"from": "lock", "to": "t_new", "t1": 2.4, "t2": 3.2, "label": "{not_granted, #cyclic{}} -> random_time 退避", "mono": true, "tone": "red", "dashed": true},
+    {"from": "t_old", "to": "part", "t1": 3.8, "t2": 4.9, "label": "1) ask_commit (asym_trans)", "mono": true, "tone": "blue"},
+    {"from": "part", "to": "t_old", "t1": 5.4, "t2": 6.1, "label": "vote_yes", "mono": true, "tone": "green"},
+    {"from": "t_old", "to": "part", "t1": 6.3, "t2": 7.0, "label": "2) pre_commit (记 unclear)", "mono": true, "tone": "amber"},
+    {"from": "part", "to": "t_old", "t1": 7.2, "t2": 7.9, "label": "acc_pre_commit", "mono": true, "tone": "green"},
+    {"from": "t_old", "to": "part", "t1": 8.1, "t2": 8.9, "label": "3) committed -> done_commit & 放锁", "mono": true, "tone": "teal"}
+  ],
+  "callouts": [
+    {"node": "t_new", "t": 3.5, "text": "K=8 并发抢同键最坏触发 28 次 #cyclic 重试（4.50x 放大）；跨 AZ 2.0 ms RTT 下 sync_asym_trans 达 13.05 ms（async_dirty 261x）。", "side": "bottom", "tone": "amber"}
+  ],
+  "note": "来源：OTP 29.2 mnesia_locker.erl:429-437、mnesia_tm.erl:1544-1717、mnesia_lib.erl:990-996 与 calc/21.py"
+}

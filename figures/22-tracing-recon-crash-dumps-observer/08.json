@@ -1,0 +1,23 @@
+{
+  "type": "decision_tree",
+  "title": "在线诊断选型决策树：按症状分层收口防拖垮节点",
+  "subtitle": "从零侵入全局指标到限流函数追踪，每一步都先验证内存与开销边界再向下钻取",
+  "badge": "诊断路由",
+  "width": 1220,
+  "nodes": [
+    {"id": "q1", "kind": "question", "label": "节点是否已崩溃退出或仍在线可连？"},
+    {"id": "o_cdv", "kind": "recommend", "label": "事后取证：crashdump + crashdump_viewer", "detail": "加密转储先离线 pem_decrypt，优先看 Slogan、Memory、最大邮箱与堆进程", "tone": "purple"},
+    {"id": "q2", "kind": "question", "label": "首要异常是 CPU/延迟尖刺，还是内存/邮箱增长？"},
+    {"id": "o_msacc", "kind": "recommend", "label": "CPU 归因：scheduler:utilization + msacc", "detail": "3–5 秒采样拆分 emulator/gc/busy_wait/check_io，再挂 trace:system/3 抓 long_schedule", "tone": "blue"},
+    {"id": "o_recon", "kind": "recommend", "label": "内存/函数下钻：recon + recon_trace", "detail": "recon:proc_count 排 Top 进程，recon_trace 设 {10,100} 令牌限流或换 erl_tracer NIF", "tone": "green"},
+    {"id": "warn", "kind": "antipattern", "label": "生产禁区：全量 dbg / etop 默认追踪 / 裸 sys:get_status", "detail": "无限制 dbg 秒级 OOM；etop 未关 tracing 争抢会话；裸 get_status 深拷贝巨型状态", "tone": "red"}
+  ],
+  "edges": [
+    {"from": "q1", "to": "o_cdv", "label": "已崩溃（有 dump）", "tone": "purple"},
+    {"from": "q1", "to": "q2", "label": "在线可连", "tone": "blue"},
+    {"from": "q2", "to": "o_msacc", "label": "CPU / 延迟毛刺", "tone": "blue"},
+    {"from": "q2", "to": "o_recon", "label": "内存 / 业务逻辑", "tone": "green"},
+    {"from": "o_recon", "to": "warn", "label": "高危误操作", "tone": "red"}
+  ],
+  "note": "来源：OTP 29.2 trace/msacc/crashdump_viewer/etop 与 ferd/recon、observer_cli。"
+}

@@ -1,0 +1,62 @@
+{
+  "type": "evolution_chain",
+  "title": "生产观测四代演进：全局单追踪到多会话与加密转储",
+  "subtitle": "从 OTP R15 单线程停机装断点到 OTP 29.2 多会话零阻塞采样与混合加密转储",
+  "badge": "演进主线",
+  "width": 1240,
+  "cols": 4,
+  "steps": [
+    {
+      "era": "OTP R15 及以前",
+      "title": "全局单追踪与停机装断点",
+      "problem": "生产节点缺无重启函数观测手段",
+      "breakthrough": "erlang:trace/3 + trace_pattern 动态改写字节码",
+      "new_pain": "装断点锁死全节点；全节点仅一个全局 Tracer",
+      "tone": "slate"
+    },
+    {
+      "era": "OTP R16 – 23",
+      "title": "双代无阻塞断点与 msacc",
+      "problem": "多核 SMP 下单线程停机装断点拖垮延迟",
+      "breakthrough": "GenericBp 双代切换 + OTP 19 msacc 零锁统计",
+      "new_pain": "APM、etop 与手工 dbg 仍共享 session_0 互踩",
+      "tone": "amber"
+    },
+    {
+      "era": "OTP 24 – 26",
+      "title": "BeamAsm 入口跳板与 W^X",
+      "problem": "原生机器码无法像字节码随意改写指令流",
+      "breakthrough": "8/12 B 入口跳板单字节启停 + 双映射 W^X",
+      "new_pain": "call_time/memory 采集仍全局阻塞调度器",
+      "tone": "blue"
+    },
+    {
+      "era": "OTP 27 – 29.2",
+      "title": "Trace Sessions 与加密转储",
+      "problem": "多工具冲突、僵尸断点残留与转储明文泄露",
+      "breakthrough": "强弱引用多会话 + trace:system/3 + ENC0 混合加密",
+      "new_pain": "高频无限制追踪仍可秒级打爆 Tracer 邮箱",
+      "tone": "green"
+    }
+  ],
+  "branches": [
+    {
+      "title": "高频实时采样路线",
+      "detail": "Trace Session + recon_trace 令牌桶或 erl_tracer NIF 同步过滤，严控邮箱内存上限",
+      "tone": "blue"
+    },
+    {
+      "title": "事后取证合规路线",
+      "detail": "ERL_CRASH_DUMP_BYTES + SECONDS 双限配 --enable-encrypted-crash-dumps 离线私钥解密",
+      "tone": "purple"
+    }
+  ],
+  "sticky_notes": [
+    {
+      "title": "工程便签",
+      "text": "观测本身也是负载：OTP 29.2 把隔离、自动回收与加密搬进 ERTS，但流量限流仍须靠 Match Spec 与 recon_trace 守住。",
+      "tone": "amber"
+    }
+  ],
+  "note": "来源：OTP 29.2 erts/emulator/internal_doc/Tracing.md、BeamAsm.md、erl_msacc.c、erl_crash_dump.c。"
+}

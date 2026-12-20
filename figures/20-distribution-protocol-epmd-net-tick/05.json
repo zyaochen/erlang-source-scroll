@@ -1,0 +1,31 @@
+{
+  "type": "state_machine",
+  "title": "DistEntry 背压状态机：满水位挂起半水位唤醒",
+  "subtitle": "连接历经四态，qsize 达 +zdbbl 置 BUSY 挂起普通发件进程；Port 与进程控制器采用不同恢复水位",
+  "badge": "状态机",
+  "width": 1200,
+  "row_height": 176,
+  "states": [
+    {"id": "idle", "label": "DE_IDLE", "sub": "无连接，自动建连入口", "row": 0, "col": 0, "tone": "slate", "icon": "zzz"},
+    {"id": "pend", "label": "DE_PENDING", "sub": "握手中，HOPEFUL_DATA 暂存", "row": 0, "col": 1, "tone": "amber", "icon": "clock"},
+    {"id": "conn", "label": "DE_CONNECTED", "sub": "正常发送，qsize < +zdbbl", "row": 0, "col": 2, "tone": "green", "icon": "bolt"},
+    {"id": "busy", "label": "DE_BUSY (QFLG)", "sub": "qsize >= 1 MiB 挂起发件方", "row": 1, "col": 2, "tone": "red", "icon": "server"},
+    {"id": "exit", "label": "DE_EXITING", "sub": "清理队列与红黑树并断连", "row": 1, "col": 1, "tone": "purple", "icon": "crash"}
+  ],
+  "transitions": [
+    {"from": "idle", "to": "pend", "label": "erts_auto_connect()", "tone": "amber", "curve": -20},
+    {"from": "pend", "to": "conn", "label": "setnode/3 握手完成", "tone": "green", "curve": -20},
+    {"from": "conn", "to": "busy", "label": "qsize >= +zdbbl 置 BUSY", "tone": "red", "curve": 48},
+    {"from": "busy", "to": "conn", "label": "Port < limit / 进程 < limit/2", "tone": "teal", "curve": -48},
+    {"from": "conn", "to": "exit", "label": "net_tick_timeout / closed", "tone": "purple", "curve": 22},
+    {"from": "busy", "to": "exit", "label": "对端失联强清挂起表", "tone": "red", "curve": 20},
+    {"from": "exit", "to": "idle", "label": "连接注销并延迟 GC", "tone": "slate", "curve": -30}
+  ],
+  "guards_title": "背压不变量（dist.c:3274-3775 / 4170-4179 / 4715-4726）",
+  "guards": [
+    "默认阈值：ERTS_DE_BUSY_LIMIT = 1 MiB，+zdbbl 支持 1..2,097,151 KiB；触发即向 system_monitor 发 busy_dist_port",
+    "双恢复水位：TCP Port 在排空后 qsize < limit 恢复；进程控制器（如 inet_tls）在 qsize < limit/2 半水位批量唤醒",
+    "免挂起通道：nosuspend 立即返回；OTP 25.3+ process_flag(async_dist, true) 置 ignore_busy 绕过挂起且免派生进程"
+  ],
+  "note": "来源：OTP 29.2 erl_node_tables.h:73-84、dist.c:3274-4727 与 erl_init.c:2371-2381"
+}

@@ -1,0 +1,72 @@
+{
+  "type": "log_tape",
+  "title": "BeamAsm 断点跳板：单字节热改写零拷贝启停",
+  "subtitle": "x86-64 每函数头部预留 8 字节跳板，启停断点只改写 1 字节跳转偏移与 1 字节标志位",
+  "badge": "内存剖面",
+  "width": 1240,
+  "panels": [
+    {
+      "label": "(a) 默认未追踪态：短跳 0xEB 0x06 直接越过调用槽（x86-64 8 B；ARM64 12 B）",
+      "replicas": [
+        {
+          "label": "x86-64 入口",
+          "role": "PROLOGUE = 8 B",
+          "icon": "server",
+          "tone": "slate",
+          "commit_idx": 1,
+          "entries": [
+            {"idx": 0, "term": 0, "cmd": "0xEB 0x06 (jmp +6)", "state": "committed"},
+            {"idx": 2, "term": 0, "cmd": "0x90 (nop)", "state": "pending"},
+            {"idx": 3, "term": 0, "cmd": "0xE8 call shared", "state": "pending"},
+            {"idx": 8, "term": 0, "cmd": "函数体首指令", "state": "committed"}
+          ]
+        },
+        {
+          "label": "ErtsCodeInfo",
+          "role": "bp_flag = 0",
+          "icon": "server",
+          "tone": "slate",
+          "commit_idx": 2,
+          "entries": [
+            {"idx": 1, "term": 0, "cmd": "gen_bp = NULL", "state": "committed"},
+            {"idx": 2, "term": 0, "cmd": "flag = BP_NONE (0)", "state": "committed"},
+            {"idx": 3, "term": 0, "cmd": "MFA 元数据", "state": "committed"}
+          ]
+        }
+      ],
+      "callout": "50,000 函数仅占 390.6 KiB（x86-64）/ 585.9 KiB（ARM64），日常执行零分支分发成本"
+    },
+    {
+      "label": "(b) 开启追踪态：经 W^X 可写镜像改 rw_code[1]=0x01，命中共享跳板按双代 GenericBp 链表派发",
+      "replicas": [
+        {
+          "label": "x86-64 入口",
+          "role": "已激活断点",
+          "icon": "crown",
+          "tone": "blue",
+          "commit_idx": 4,
+          "entries": [
+            {"idx": 0, "term": 1, "cmd": "0xEB 0x01 (jmp +1)", "state": "conflict"},
+            {"idx": 2, "term": 1, "cmd": "0x90 -> call shared", "state": "committed"},
+            {"idx": 3, "term": 1, "cmd": "flag & BP -> gen_bp", "state": "committed"},
+            {"idx": 8, "term": 1, "cmd": "ret 回函数体继续", "state": "committed"}
+          ]
+        },
+        {
+          "label": "GenericBp 链",
+          "role": "双代 ix=0/1",
+          "icon": "crown",
+          "tone": "green",
+          "commit_idx": 3,
+          "entries": [
+            {"idx": 1, "term": 1, "cmd": "Session A data[ix]", "state": "committed"},
+            {"idx": 2, "term": 1, "cmd": "Session B data[ix]", "state": "committed"},
+            {"idx": 3, "term": 1, "cmd": "flags: 10 bit 0x3FF", "state": "committed"}
+          ]
+        }
+      ],
+      "callout": "ARM64 将 0x14000002 (B +8) 原子写为 0x14000001 (B +4)；erts_generic_breakpoint 自动跳过 sensitive 进程"
+    }
+  ],
+  "note": "来源：OTP 29.2 jit/beam_asm.h、jit/x86/beam_asm_module.cpp、beam_bp.h、calc/22.py。"
+}

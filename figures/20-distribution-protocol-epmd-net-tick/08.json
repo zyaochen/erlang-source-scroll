@@ -1,0 +1,73 @@
+{
+  "type": "matrix_diff",
+  "title": "五类集群拓扑与传输对照：规模上限与一致代价",
+  "subtitle": "连接拓扑决定心跳与组播复杂度，传输与命名机制决定能否承载大规模云原生弹性扩缩",
+  "badge": "方案对照",
+  "width": 1240,
+  "name_col_width": 195,
+  "name_col_title": "拓扑 / 传输方案",
+  "columns": ["连接复杂度与规模", "位置透明与 global", "主要瓶颈与风险", "典型适用场景"],
+  "rows": [
+    {
+      "name": "默认 Full Mesh",
+      "subtitle": "connect_all = true",
+      "badge": "默认内置",
+      "tone": "blue",
+      "cells": [
+        "O(N^2) 连接，实用上限 60–100 节点",
+        "完全透明，支持 global 与 Mnesia",
+        "滚动发布 POP 组播风暴与单 TCP 争用",
+        "中小规模强一致集群（<= 60 节点）"
+      ]
+    },
+    {
+      "name": "Hidden 混合拓扑",
+      "subtitle": "-hidden / dist_listen=false",
+      "badge": "零侵入减压",
+      "tone": "teal",
+      "cells": [
+        "核心小全网 + 边缘 O(1) 直连",
+        "不加入 global，nodes() 默认不可见",
+        "需应用层显式维护边缘到核心路由",
+        "remsh 运维、监控采集与海量接入网关"
+      ]
+    },
+    {
+      "name": "connect_all false",
+      "subtitle": "按需连 + 自定义路由",
+      "badge": "OTP 原生",
+      "tone": "green",
+      "cells": [
+        "按需直连或分层（如 Core/Replicant）",
+        "停用 global 自动全网，pg 仍可局部同步",
+        "需自行防部分连通与配置成员发现",
+        "100–500 节点原生 BEAM 业务集群"
+      ]
+    },
+    {
+      "name": "Partisan (HyParView)",
+      "subtitle": "多通道并行用户态 TCP",
+      "badge": "千节点扩展",
+      "tone": "purple",
+      "cells": [
+        "每节点小视图，实测扩展至 ~2,000 节点",
+        "替换 disterl，命名通道隔离控制/数据",
+        "非 OTP 默认内置，需改造消息派发接口",
+        "超大规模弱一致/CRDT/流式计算网格"
+      ]
+    },
+    {
+      "name": "外部 RPC / 消息总线",
+      "subtitle": "gRPC / NATS / Kafka",
+      "badge": "解耦演进",
+      "tone": "amber",
+      "cells": [
+        "无节点间网状心跳，支持跨语言与跨区",
+        "放弃 Pid 透明发送，显式协议契约",
+        "增加序列化与网关跳数，失 Erlang 监控语义",
+        "跨可用区、多租户或异构微服务边界"
+      ]
+    }
+  ],
+  "note": "来源：OTP 29.2 global.erl、net_kernel.erl、alt_disco.html 与 USENIX ATC 2019 Partisan 论文"
+}

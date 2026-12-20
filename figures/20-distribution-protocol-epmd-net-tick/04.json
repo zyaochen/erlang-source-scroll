@@ -1,0 +1,31 @@
+{
+  "type": "spacetime",
+  "title": "64 KiB 分片交织让心跳绕过大消息队头阻塞",
+  "subtitle": "发送 16 MiB 负载时按 10 归约/片与 +zdbbl 预算让出，100 Mbps 链路单片序列化延迟由 1342 ms 降至 5.24 ms",
+  "badge": "分片交织",
+  "width": 1220,
+  "lane_height": 96,
+  "nodes": [
+    {"id": "big", "label": "大消息发送进程", "role": "16 MiB (256 片)", "tone": "amber", "icon": "server"},
+    {"id": "ctl", "label": "心跳 / 控制进程", "role": "tick 4B 或 RPC", "tone": "green", "icon": "bolt"},
+    {"id": "outq", "label": "DistEntry.out_queue", "role": "erts_dist_command", "tone": "blue", "icon": "crown"},
+    {"id": "rx", "label": "对端接收与重组", "role": "dep->sequences RBT", "tone": "teal", "icon": "clock"}
+  ],
+  "events": [
+    {"node": "big", "t": 2.4, "kind": "dot", "label": "F_FRAGMENTED_SEND 让出", "tone": "amber"},
+    {"node": "outq", "t": 4.4, "kind": "commit", "label": "心跳与小包插入片间", "pos": "above", "tone": "green"},
+    {"node": "rx", "t": 8.6, "kind": "commit", "label": "FragId=1 齐备派发", "pos": "above", "tone": "teal"}
+  ],
+  "messages": [
+    {"from": "big", "to": "outq", "t1": 0.7, "t2": 1.8, "label": "入队首批 64 KiB (fid=256..241)", "mono": true, "tone": "amber"},
+    {"from": "outq", "to": "rx", "t1": 1.9, "t2": 3.0, "label": "DIST_FRAG_HEADER + CONT (5.24ms/片)", "mono": true, "tone": "blue"},
+    {"from": "ctl", "to": "outq", "t1": 3.2, "t2": 4.1, "label": "插入 <<0,0,0,0>> tick / 控制信号", "mono": true, "tone": "green"},
+    {"from": "outq", "to": "rx", "t1": 4.6, "t2": 5.5, "label": "立即发出 tick (接收端刷新 RDiff)", "tone": "green"},
+    {"from": "big", "to": "outq", "t1": 5.8, "t2": 6.8, "label": "恢复发送后续分片 (fid=240..1)", "mono": true, "tone": "amber", "dashed": true},
+    {"from": "outq", "to": "rx", "t1": 7.0, "t2": 8.3, "label": "末片 fid=1 落地触发完整投递", "mono": true, "tone": "teal"}
+  ],
+  "callouts": [
+    {"node": "rx", "t": 4.8, "text": "未分片时 64 MiB 在 100 Mbps 链路独占 5368.71 ms；64 KiB 分片把单片阻断压到 5.24 ms（1023.7x 改善），额外头开销仅 0.0274%。", "side": "bottom", "tone": "green"}
+  ],
+  "note": "来源：OTP 29.2 dist.c:3625-3750、dist.h:208 与 calc/20.py"
+}

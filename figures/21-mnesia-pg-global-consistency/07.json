@@ -1,0 +1,29 @@
+{
+  "type": "state_machine",
+  "title": "Mnesia 分区脑裂状态机：双向记宕机锁死自动愈合",
+  "subtitle": "只要分区两侧各自写入本地 mnesia_down 标记，链路恢复后仅上报事件而不合并数据",
+  "badge": "脑裂状态机",
+  "width": 1180,
+  "row_height": 176,
+  "states": [
+    {"id": "healthy", "label": "全连通运行", "sub": "db_nodes 一致，2PC 正常同步", "row": 0, "col": 0, "tone": "green", "icon": "server"},
+    {"id": "split", "label": "网络分区", "sub": "net_ticktime 超时发 nodedown", "row": 0, "col": 1, "tone": "amber", "icon": "bolt"},
+    {"id": "diverged", "label": "双活分叉", "sub": "双方互记 mnesia_down", "row": 0, "col": 2, "tone": "red", "icon": "crash"},
+    {"id": "inconsist", "label": "报不一致锁死", "sub": "inconsistent_database 拒自合并", "row": 1, "col": 1, "tone": "red", "icon": "crash"},
+    {"id": "manual", "label": "人工裁决重载", "sub": "set_master_nodes / 重启弃弱侧", "row": 1, "col": 0, "tone": "blue", "icon": "crown"}
+  ],
+  "transitions": [
+    {"from": "healthy", "to": "split", "label": "链路抖动 / 丢包 / GC 停顿", "tone": "amber", "curve": -18},
+    {"from": "split", "to": "diverged", "label": "双方继续写且互记 mnesia_down", "tone": "red", "curve": -18},
+    {"from": "diverged", "to": "inconsist", "label": "TCP 恢复，RPC 双向查出宕机记录", "tone": "red", "curve": 24},
+    {"from": "inconsist", "to": "manual", "label": "停止少数派或指定主节点", "tone": "blue", "curve": 20},
+    {"from": "manual", "to": "healthy", "label": "清空弃侧重拉全表完成对齐", "tone": "green", "curve": -22}
+  ],
+  "guards_title": "不可自愈的源码根因（mnesia_monitor.erl:818-902）",
+  "guards": [
+    "无任期号与日志索引：Mnesia 缺少 Raft Term/Index，无法判别两侧谁拥有最新合法历史",
+    "majority=true 仅挡写不挡分叉：只检查当前可见副本是否过半，无法在重连后自动截断脏日志",
+    "强制裁决必丢一侧：RabbitMQ pause_minority 与 autoheal 均靠清空重拉恢复，在 Jepsen 丢 35.0% 确认写"
+  ],
+  "note": "来源：OTP 29.2 mnesia_monitor.erl:818-902、mnesia_chap7.html 与 Jepsen: RabbitMQ (2014)"
+}

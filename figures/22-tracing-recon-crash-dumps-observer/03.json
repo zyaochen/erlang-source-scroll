@@ -1,0 +1,35 @@
+{
+  "type": "spacetime",
+  "title": "无阻塞断点装卸：四轮线程进度消除全局停顿",
+  "subtitle": "trace:function/4 借 staging/active 双代与 4 轮 Thread Progress 屏障在不冻结业务下安全切版与释放",
+  "badge": "无阻塞时序",
+  "width": 1220,
+  "lane_height": 94,
+  "nodes": [
+    {"id": "caller", "label": "trace:function", "role": "持代码修改许可", "tone": "blue", "icon": "crown"},
+    {"id": "code", "label": "W^X 镜像/双代", "role": "active_bp_index", "tone": "purple", "icon": "server"},
+    {"id": "tp", "label": "Thread Progress", "role": "全局纪元屏障", "tone": "amber", "icon": "clock"},
+    {"id": "sched", "label": "业务调度器 1..N", "role": "零停顿并发执行", "tone": "green", "icon": "server"}
+  ],
+  "events": [
+    {"node": "caller", "t": 0.4, "kind": "dot", "label": "获 code_mod 许可", "tone": "blue"},
+    {"node": "code", "t": 1.6, "kind": "dot", "label": "写 staging 代", "tone": "purple"},
+    {"node": "code", "t": 5.2, "kind": "dot", "label": "翻转 active_bp_ix", "tone": "green"},
+    {"node": "code", "t": 8.6, "kind": "dot", "label": "同步新 staging+释放", "tone": "blue"}
+  ],
+  "messages": [
+    {"from": "caller", "to": "code", "t1": 0.8, "t2": 1.5, "label": "1. 分配 GenericBp + 填 staging", "tone": "blue"},
+    {"from": "caller", "to": "tp", "t1": 1.8, "t2": 2.7, "label": "第 1 轮屏障（可见结构）", "tone": "amber"},
+    {"from": "caller", "to": "code", "t1": 3.0, "t2": 3.8, "label": "2. 改写入口跳板指令", "tone": "purple"},
+    {"from": "caller", "to": "tp", "t1": 4.0, "t2": 4.9, "label": "第 2 轮屏障（跳板生效）", "tone": "amber"},
+    {"from": "caller", "to": "tp", "t1": 5.5, "t2": 6.4, "label": "第 3 轮屏障（旧代无人读）", "tone": "amber"},
+    {"from": "caller", "to": "code", "t1": 6.7, "t2": 7.4, "label": "3. 恢复停用函数原跳板", "tone": "purple"},
+    {"from": "caller", "to": "tp", "t1": 7.6, "t2": 8.4, "label": "第 4 轮屏障（安全 free）", "tone": "amber"},
+    {"from": "sched", "to": "code", "t1": 3.3, "t2": 4.3, "label": "未切前读禁用 active", "tone": "green", "dashed": true},
+    {"from": "sched", "to": "code", "t1": 5.8, "t2": 6.8, "label": "切后命中新 active", "tone": "green"}
+  ],
+  "callouts": [
+    {"node": "sched", "t": 2.2, "text": "OTP 29 PR #10207 沿用同套双代切换：trace:info 采 call_time/call_memory 时换上临时表，消除全局阻塞。", "side": "bottom", "tone": "green"}
+  ],
+  "note": "来源：OTP 29.2 erts/emulator/internal_doc/Tracing.md、beam_bp.c、PR #10207。"
+}

@@ -1,0 +1,90 @@
+{
+  "type": "log_tape",
+  "title": "写盘日志转储与 DETS 伙伴分配：2 GiB 硬顶剖面",
+  "subtitle": "disc_copies 按 1000 写或 3 分钟触发转储；disc_only_copies 受 2^31 B 与伙伴对齐双重夹击",
+  "badge": "持久化剖面",
+  "width": 1180,
+  "panels": [
+    {
+      "label": "(a) disc_copies 持久化流水线：LATEST.LOG -> PREVIOUS.LOG -> DCL 增量 / DCD 全量转储",
+      "replicas": [
+        {
+          "label": "LATEST.LOG",
+          "role": "顺序事务日志",
+          "icon": "bolt",
+          "tone": "blue",
+          "commit_idx": 3,
+          "entries": [
+            {"idx": 1, "term": 1, "cmd": "commit #1", "state": "committed"},
+            {"idx": 2, "term": 1, "cmd": "commit #2", "state": "committed"},
+            {"idx": 3, "term": 1, "cmd": "达 1000 写/3m", "state": "committed"}
+          ]
+        },
+        {
+          "label": "Tab.DCL",
+          "role": "表增量日志",
+          "icon": "clock",
+          "tone": "amber",
+          "commit_idx": 2,
+          "entries": [
+            {"idx": 1, "term": 1, "cmd": "追加变更", "state": "committed"},
+            {"idx": 2, "term": 1, "cmd": "size*4 < DCD", "state": "committed"},
+            {"idx": 3, "term": 1, "cmd": "size*4 >= DCD", "state": "conflict"}
+          ]
+        },
+        {
+          "label": "Tab.DCD",
+          "role": "全表快照",
+          "icon": "server",
+          "tone": "green",
+          "commit_idx": 2,
+          "entries": [
+            {"idx": 1, "term": 1, "cmd": "ets2dcd 重写", "state": "committed"},
+            {"idx": 2, "term": 1, "cmd": "清空旧 DCL", "state": "committed"}
+          ]
+        }
+      ],
+      "callout": "mnesia_dumper 核对 size(DCD) <= size(DCL) * dc_dump_limit(4)：未达标追写 DCL，达标则全量 ets2dcd 重写快照"
+    },
+    {
+      "label": "(b) DETS 2 GiB (.DAT) 文件物理切分：伙伴 2 的幂次对齐让 520 B 记录提前在 0.913 GiB 撞墙",
+      "replicas": [
+        {
+          "label": "有效数据区",
+          "role": "逻辑载荷 934.5 MiB",
+          "icon": "server",
+          "tone": "teal",
+          "commit_idx": 2,
+          "entries": [
+            {"idx": 1, "term": 0, "cmd": "520B+16B头", "state": "committed"},
+            {"idx": 2, "term": 0, "cmd": "约 188.4 万条", "state": "committed"}
+          ]
+        },
+        {
+          "label": "伙伴碎片 + 槽表",
+          "role": "占 49.22% + 8%",
+          "icon": "crash",
+          "tone": "amber",
+          "commit_idx": 2,
+          "entries": [
+            {"idx": 1, "term": 0, "cmd": "补齐 1024 B 块", "state": "conflict"},
+            {"idx": 2, "term": 0, "cmd": "哈希槽与段表", "state": "conflict"}
+          ]
+        },
+        {
+          "label": "末尾保留区",
+          "role": "MAXFREELISTS",
+          "icon": "crash",
+          "tone": "red",
+          "commit_idx": 1,
+          "entries": [
+            {"idx": 1, "term": 0, "cmd": "50,000,000 B", "state": "conflict"},
+            {"idx": 2, "term": 0, "cmd": "超 2^31 报错", "state": "conflict"}
+          ]
+        }
+      ],
+      "callout": "2^31 B (2.000 GiB) 扣 50,000,000 B 空闲表仅余 1.953 GiB；520 B 载荷按 1024 B 块分配后，逻辑数据仅 0.913 GiB 即报 no_more_space_on_file"
+    }
+  ],
+  "note": "来源：OTP 29.2 mnesia_monitor.erl:718-745、mnesia_dumper.erl:1174-1193、dets_utils.erl:470-577 与 calc/21.py"
+}

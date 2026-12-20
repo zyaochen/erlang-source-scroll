@@ -1,0 +1,42 @@
+{
+  "type": "quorum_ring",
+  "mode": "quorum",
+  "title": "防重叠分区切割拓扑：丢链泛洪拆出满连通子群",
+  "subtitle": "OTP 25 默认开启防重叠分区：N1 与 N2 断链后，其余节点收到丢链广播即主动切断两端",
+  "badge": "分区切割",
+  "width": 1180,
+  "body_height": 470,
+  "nodes": [
+    {"id": "n1", "label": "Node 1", "tag": "断链端 A", "angle": -144, "tone": "red", "icon": "crash"},
+    {"id": "n2", "label": "Node 2", "tag": "断链端 B", "angle": -36, "tone": "red", "icon": "crash"},
+    {"id": "n3", "label": "Node 3", "tag": "保留子群", "angle": 36, "tone": "green", "icon": "server"},
+    {"id": "n4", "label": "Node 4", "tag": "保留子群", "angle": 108, "tone": "green", "icon": "server"},
+    {"id": "n5", "label": "Node 5", "tag": "保留子群", "angle": 180, "tone": "green", "icon": "server"}
+  ],
+  "groups": [
+    {"label": "被主动剔除的断链双端", "members": ["n1", "n2"], "tone": "red"},
+    {"label": "收敛后的满连通主子群", "members": ["n3", "n4", "n5"], "tone": "green"}
+  ],
+  "edges": [
+    {"from": "n1", "to": "n2", "label": "TCP 断链 (双向报 lost_connection)", "tone": "red", "dashed": true, "curve": -20},
+    {"from": "n1", "to": "n5", "label": "发 lost_connection(N1,N2)", "tone": "amber", "curve": 18},
+    {"from": "n2", "to": "n3", "label": "发 lost_connection(N2,N1)", "tone": "amber", "curve": -18},
+    {"from": "n3", "to": "n1", "label": "发 remove_connection 踢出", "tone": "purple", "dashed": true, "curve": 24},
+    {"from": "n5", "to": "n2", "label": "发 remove_connection 踢出", "tone": "purple", "dashed": true, "curve": -24},
+    {"from": "n3", "to": "n4", "label": "主子群保持满连通", "tone": "green", "curve": 14},
+    {"from": "n4", "to": "n5", "label": "彼此转发去重防漏通知", "tone": "green", "curve": 14}
+  ],
+  "side_notes": [
+    {
+      "title": "为何同时踢断两节点",
+      "text": "收到丢链通知时无法分辨对端是宕机还是链路抖动，所有旁观节点需立刻做出完全相同的切割决定，防止 global 状态分叉。",
+      "tone": "blue"
+    },
+    {
+      "title": "O(N^2) 泛洪代价",
+      "text": "N=60 时单条断链触发 6,960 条广播，10 节点齐断可膨胀至 1,200,500 条消息；安全退群须先调 global:disconnect/0。",
+      "tone": "red"
+    }
+  ],
+  "note": "来源：OTP 29.2 lib/kernel/src/global.erl:1007-1050 & 1470-1565、PR #5611 与 calc/21.py"
+}

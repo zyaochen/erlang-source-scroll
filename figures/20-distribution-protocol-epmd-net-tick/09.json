@@ -1,0 +1,23 @@
+{
+  "type": "decision_tree",
+  "title": "分布网拓扑与参数选型树：先定规模再配缓冲心跳",
+  "subtitle": "按集群节点数、是否依赖 Mnesia/global 与网络环境分层收敛，避开盲目拉大 +zdbbl 或裸露 4369",
+  "badge": "架构选型",
+  "width": 1240,
+  "nodes": [
+    {"id": "q1", "kind": "question", "label": "集群节点数是否长期超过 60 或存在高频动态扩缩？"},
+    {"id": "o_small", "kind": "recommend", "label": "保留默认 Full Mesh + 分片与安全加固", "detail": "开 inet_tls、限流 4369 仅私有网、设 +zdbbl 16384–65536 KiB、按需调 net_tickintensity=12", "tone": "green"},
+    {"id": "q2", "kind": "question", "label": "超 60 节点是否仍需 BEAM 进程直连语义且不依赖 Mnesia？"},
+    {"id": "o_noconn", "kind": "recommend", "label": "关闭 connect_all 或采用 Core/Hidden 分层", "detail": "-kernel connect_all false + 自定义 epmd_module（K8s DNS/固定端口），超 500 节点评估 Partisan", "tone": "blue"},
+    {"id": "o_ext", "kind": "recommend", "label": "拆分为多组 <= 60 节点子集群或迁外部 RPC", "detail": "用 global_group / 独立集群隔离故障域，跨群走 gRPC / Kafka，不跨公网拉裸分布网", "tone": "teal"},
+    {"id": "warn_anti", "kind": "antipattern", "label": "反模式：公网裸露 EPMD 4369 或盲设 +zdbbl 128 MiB+", "detail": "公网 4369 易遭 EMFILE 攻击与 Cookie 爆破；慢链路上 125 MiB 排空超 65 s 反拖死心跳", "tone": "red"}
+  ],
+  "edges": [
+    {"from": "q1", "to": "o_small", "label": "否（<= 60 节点稳定局域网）", "tone": "green"},
+    {"from": "q1", "to": "q2", "label": "是（> 60 节点 / 云原生弹性）", "tone": "blue"},
+    {"from": "q2", "to": "o_noconn", "label": "是（可放弃全局同步）", "tone": "blue"},
+    {"from": "q2", "to": "o_ext", "label": "否（跨区 / 强隔离）", "tone": "teal"},
+    {"from": "o_small", "to": "warn_anti", "label": "高频踩坑", "tone": "red"}
+  ],
+  "note": "来源：OTP 29.2 erl_init.c、GHSA-h6f3-hx58-xhj6、OTP #6214/#12266 与 calc/20.py"
+}

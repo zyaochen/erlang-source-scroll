@@ -1,0 +1,33 @@
+{
+  "type": "spacetime",
+  "title": "四段心跳检测窗：60 秒配置实测 45 至 75 秒",
+  "subtitle": "TickInterval = T/I（默认 15 s）；对端失联相对本端检查点的相位偏移决定 0.75T 最快与 1.25T 最慢超时",
+  "badge": "心跳检测窗",
+  "width": 1220,
+  "lane_height": 96,
+  "nodes": [
+    {"id": "tkr", "label": "net_kernel ticker", "role": "priority=max 每 15s", "tone": "blue", "icon": "clock"},
+    {"id": "fast", "label": "最快路径 (45 s)", "role": "刚过检查点后失联", "tone": "amber", "icon": "bolt"},
+    {"id": "slow", "label": "最慢路径 (75 s)", "role": "刚收包后即失联", "tone": "red", "icon": "server"},
+    {"id": "peer", "label": "对端 Node B", "role": "发 4B tick 或业务包", "tone": "slate", "icon": "crash"}
+  ],
+  "events": [
+    {"node": "peer", "t": 1.1, "kind": "dot", "label": "t=0 末包到达", "tone": "green"},
+    {"node": "fast", "t": 2.9, "kind": "crash", "label": "B 在 t=15-e 宕机", "tone": "amber"},
+    {"node": "fast", "t": 7.4, "kind": "commit", "label": "t=60 判超时 (失联 45s)", "pos": "above", "tone": "amber"},
+    {"node": "slow", "t": 1.6, "kind": "crash", "label": "B 在 t=0+e 宕机", "pos": "below", "tone": "red"},
+    {"node": "slow", "t": 9.1, "kind": "commit", "label": "t=75 判超时 (失联 75s)", "pos": "above", "tone": "red"}
+  ],
+  "messages": [
+    {"from": "peer", "to": "fast", "t1": 0.6, "t2": 1.3, "label": "t=0+e 检查刷新 ticked=1", "mono": true, "tone": "green"},
+    {"from": "tkr", "to": "fast", "t1": 3.2, "t2": 4.2, "label": "t=15/30/45 连漏 3 次", "tone": "amber"},
+    {"from": "tkr", "to": "fast", "t1": 6.2, "t2": 7.1, "label": "t=60 第 4 次 T==ticked 超时", "mono": true, "tone": "amber"},
+    {"from": "peer", "to": "slow", "t1": 0.7, "t2": 2.6, "label": "t=15-e 才读到 t=0 末包 (ticked=1)", "mono": true, "tone": "blue"},
+    {"from": "tkr", "to": "slow", "t1": 4.6, "t2": 6.5, "label": "t=30/45/60 连漏 3 次", "tone": "red", "dashed": true},
+    {"from": "tkr", "to": "slow", "t1": 7.8, "t2": 8.8, "label": "t=75 第 4 次 T==ticked 超时", "mono": true, "tone": "red"}
+  ],
+  "callouts": [
+    {"node": "slow", "t": 5.5, "text": "一般公式 MinT = T*(1-1/I), MaxT = T*(1+1/I)；提高 net_tickintensity 至 12 可把 60 s 检测窗收窄到 55..65 s。", "side": "bottom", "tone": "blue"}
+  ],
+  "note": "来源：OTP 29.2 dist_util.erl:1174-1238、kernel_app.html 与 calc/20.py send_tick 状态机模拟"
+}

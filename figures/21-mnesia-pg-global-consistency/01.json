@@ -1,0 +1,62 @@
+{
+  "type": "evolution_chain",
+  "title": "分布状态四代演进：从全网强锁到分层一致性",
+  "subtitle": "每一代集群扩容与公有云网络抖动都击穿上一代满连通强一致假设（OTP 1996–29.2）",
+  "badge": "演进链",
+  "width": 1240,
+  "cols": 4,
+  "steps": [
+    {
+      "era": "1996–2010",
+      "title": "电信机框 Mnesia 与 pg2",
+      "problem": "AXD 301 等机框需嵌入式事务库与进程组，假设硬件故障可探测",
+      "breakthrough": "Wait-Die 悲观锁 + 轻重 2PC 事务 + global/pg2 全网同步",
+      "new_pain": "公有云频繁短暂断网触发双向宕机，Mnesia 拒绝自愈且 DETS 止于 2 GiB",
+      "tone": "slate"
+    },
+    {
+      "era": "2014–2020",
+      "title": "分区止损与 OTP 23 新 pg",
+      "problem": "pg2 依赖 global 全局锁且空组难以收敛；RabbitMQ 在 Jepsen 丢 35.0% 写",
+      "breakthrough": "OTP 23 引入无锁最终一致 pg；局部监控本地进程并按 Scope 隔离覆盖网",
+      "new_pain": "非传递部分分区仍静默破坏 global 与 Mnesia 内部状态，且全网满连通脆弱",
+      "tone": "amber"
+    },
+    {
+      "era": "2022–2025",
+      "title": "防重叠分区与 Ra/Khepri",
+      "problem": "三节点 A-B 通、B-C 通、A-C 断的重叠分区令 global 永久不一致",
+      "breakthrough": "OTP 25 默认开启防重叠分区主动踢节点；RabbitMQ 用 Raft/Ra 构建 Khepri",
+      "new_pain": "60+ 节点集群遇大面积滚动重启时，丢链泛洪消息呈 O(k*N^2) 放大甚至 OOM",
+      "tone": "blue"
+    },
+    {
+      "era": "2026 (OTP 29.2)",
+      "title": "分层自治：data_publisher 与全 Raft",
+      "problem": "强一致元数据与高频临时成员混用同一套锁协议导致扩展互相拖累",
+      "breakthrough": "OTP 29 将 pg 抽为通用 data_publisher；RabbitMQ 4.3 彻底移除 Mnesia 切全 Khepri",
+      "new_pain": "强一致元数据需守多数派法定人数，跨区写延迟与重启策略需显式规划",
+      "tone": "green"
+    }
+  ],
+  "branches": [
+    {
+      "title": "强一致元数据路线（Raft / Khepri）",
+      "detail": "多数派提交 + 自动选主 + 日志截断重放，少数派拒写避免脑裂，RabbitMQ 4.3 唯一存储",
+      "tone": "teal"
+    },
+    {
+      "title": "弱一致成员发现路线（pg / data_publisher）",
+      "detail": "仅本地入组与本地监控，增量广播零全局锁，按 Scope 切分覆盖网适配百节点集群",
+      "tone": "purple"
+    }
+  ],
+  "sticky_notes": [
+    {
+      "title": "核心分野",
+      "text": "强一致状态走 Raft 多数派，临时路由成员走 pg/data_publisher，绝不把大数据集压进 DETS。",
+      "tone": "amber"
+    }
+  ],
+  "note": "来源：OTP 29.2 mnesia_tm.erl / global.erl / pg.erl / data_publisher.erl 与 RabbitMQ 4.3 文档"
+}

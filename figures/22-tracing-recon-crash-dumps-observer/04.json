@@ -1,0 +1,26 @@
+{
+  "type": "state_machine",
+  "title": "追踪会话三态机：强句柄回收自动清理僵尸断点",
+  "subtitle": "trace:session_create/3 绑定的 Magic Binary 析构函数在会话句柄丢失后自动触发异步拆迁",
+  "badge": "生命周期",
+  "width": 1160,
+  "row_height": 176,
+  "states": [
+    {"id": "alive", "label": "SESSION_ALIVE", "sub": "强句柄存活，挂在全局会话链表，断点与进程标志生效", "row": 0, "col": 0, "tone": "green", "icon": "server"},
+    {"id": "clearing", "label": "SESSION_CLEARING", "sub": "CAS 抢占拆迁权，摘除链表并准备卸载全部断点", "row": 0, "col": 1, "tone": "amber", "icon": "clock"},
+    {"id": "dead", "label": "SESSION_DEAD", "sub": "代码屏障完成，do_session_breakpoint 直接跳过，待释放", "row": 1, "col": 1, "tone": "slate", "icon": "server"},
+    {"id": "freed", "label": "erts_magic_binary_free", "sub": "refc==0 且无残留引用，归还 ErtsTraceSession 内存", "row": 1, "col": 0, "tone": "blue", "icon": "crown"}
+  ],
+  "transitions": [
+    {"from": "alive", "to": "clearing", "label": "session_destroy/1 显式调用", "tone": "blue", "curve": -26},
+    {"from": "alive", "to": "clearing", "label": "强句柄 GC -> aux 异步拆迁", "tone": "amber", "curve": 28, "style": "dashed"},
+    {"from": "clearing", "to": "dead", "label": "smp_bp_finisher 屏障结束", "tone": "slate", "curve": 84},
+    {"from": "dead", "to": "freed", "label": "最后引用清零 -> free_session", "tone": "blue", "curve": 24}
+  ],
+  "guards_title": "强弱句柄安全不变量（erl_bif_trace.c & trace.erl）",
+  "guards": [
+    "强句柄 {MagicRef, {Name, WeakId}} 保活会话；session_info/1 仅返弱句柄 {Name, WeakId}，观测者不会阻止 GC 回收",
+    "Magic Binary 析构在 GC 线程无进程上下文，经 erts_schedule_misc_aux_work 委派 trace_session_destroy_aux 拿代码修改锁"
+  ],
+  "note": "来源：OTP 29.2 erl_trace.h、erl_bif_trace.c:1188-1382、lib/kernel/src/trace.erl。"
+}

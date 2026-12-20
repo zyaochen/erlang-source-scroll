@@ -1,0 +1,93 @@
+{
+  "type": "log_tape",
+  "title": "ETF 分布帧与分片布局：2039 素数表与倒数片号",
+  "subtitle": "首片携带 DIST_FRAG_HEADER 与 Atom Cache 差量表；续片仅 18 B 帧头，接收端按 seq_id 入红黑树重组",
+  "badge": "线格式剖面",
+  "width": 1220,
+  "panels": [
+    {
+      "label": "(a) 普通未分片分布帧（<= 64 KiB）：VERSION_MAGIC(131) + DIST_HEADER('D') + Atom Cache 差量表",
+      "replicas": [
+        {
+          "label": "TCP 帧头 + 魔数",
+          "role": "{packet,4} + 131/'D'",
+          "icon": "server",
+          "tone": "blue",
+          "commit_idx": 3,
+          "entries": [
+            {"idx": 1, "term": 0, "cmd": "Len:32 (4B)", "state": "committed"},
+            {"idx": 2, "term": 0, "cmd": "131 + 'D'", "state": "committed"},
+            {"idx": 3, "term": 0, "cmd": "NumAtoms<=255", "state": "committed"}
+          ]
+        },
+        {
+          "label": "Atom Cache 差量",
+          "role": "cix = atom % 2039",
+          "icon": "bolt",
+          "tone": "green",
+          "commit_idx": 2,
+          "entries": [
+            {"idx": 1, "term": 1, "cmd": "Flags 4b/atom", "state": "committed"},
+            {"idx": 2, "term": 1, "cmd": "命中: 1B低位", "state": "committed"},
+            {"idx": 3, "term": 1, "cmd": "未中: 1B+Len+Str", "state": "pending"}
+          ]
+        },
+        {
+          "label": "控制与负载项",
+          "role": "DOP 码 + Payload",
+          "icon": "crown",
+          "tone": "teal",
+          "commit_idx": 2,
+          "entries": [
+            {"idx": 1, "term": 2, "cmd": "CtrlTerm(DOP)", "state": "committed"},
+            {"idx": 2, "term": 2, "cmd": "MsgTerm(ETF)", "state": "committed"}
+          ]
+        }
+      ],
+      "callout": "ErtsAtomCache 每连接占 2*2048*8 B = 32.0 KiB；finalize 在写端口前倒序回写，故要求 DFLAG_DIST_STRICT_ORDER"
+    },
+    {
+      "label": "(b) OTP 22+ 64 KiB 分片帧序列（以 1 MiB = 16 片为例，附加头 15*18 B = 270 B 仅占 0.0257%）",
+      "replicas": [
+        {
+          "label": "首片 'E' (fid=16)",
+          "role": "DIST_FRAG_HEADER",
+          "icon": "crown",
+          "tone": "blue",
+          "commit_idx": 3,
+          "entries": [
+            {"idx": 1, "term": 16, "cmd": "131+'E'+Seq:64", "state": "committed"},
+            {"idx": 2, "term": 16, "cmd": "FragId=16 (8B)", "state": "committed"},
+            {"idx": 3, "term": 16, "cmd": "AtomTab+首64KiB", "state": "committed"}
+          ]
+        },
+        {
+          "label": "续片 'F' (15..2)",
+          "role": "DIST_FRAG_CONT 18B",
+          "icon": "server",
+          "tone": "amber",
+          "commit_idx": 2,
+          "entries": [
+            {"idx": 1, "term": 15, "cmd": "131+'F'+Seq:64", "state": "committed"},
+            {"idx": 2, "term": 15, "cmd": "FragId=15..2", "state": "pending"},
+            {"idx": 3, "term": 15, "cmd": "64 KiB 切片", "state": "pending"}
+          ]
+        },
+        {
+          "label": "末片 'F' (fid=1)",
+          "role": "红黑树摘除派发",
+          "icon": "bolt",
+          "tone": "green",
+          "commit_idx": 3,
+          "entries": [
+            {"idx": 1, "term": 1, "cmd": "131+'F'+Seq:64", "state": "committed"},
+            {"idx": 2, "term": 1, "cmd": "FragId=1 触发", "state": "committed"},
+            {"idx": 3, "term": 1, "cmd": "RBT 删节解码", "state": "committed"}
+          ]
+        }
+      ],
+      "callout": "接收端在 dep->sequences 红黑树按 seq_id 索引并严查 seq->cnt == frag_id，乱序即判 data_error 断连"
+    }
+  ],
+  "note": "来源：OTP 29.2 external.h:102-125、external.c:212 & 483-670、dist.h:208-211、dist.c:2104-2182 与 calc/20.py"
+}
