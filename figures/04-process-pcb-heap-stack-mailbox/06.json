@@ -1,0 +1,61 @@
+{
+  "type": "matrix_diff",
+  "title": "百万并发连接内存对照：未休眠与两类休眠原语取舍",
+  "subtitle": "存活数据 600 词（4.8 KiB）、PCB+ProcDict 105 词；hibernate/0 仅比 hibernate/3 多 114.4 MiB",
+  "badge": "成本对照",
+  "width": 1180,
+  "name_col_width": 188,
+  "name_col_title": "连接驻留模式",
+  "columns": ["单连接词/字节", "100 万连接总内存", "调用栈与异常链", "唤醒代价与适用场景"],
+  "rows": [
+    {
+      "name": "活跃（年轻代+老年代）",
+      "subtitle": "2,586 + 4,185 词",
+      "badge": "膨胀高危",
+      "tone": "red",
+      "cells": [
+        "6,876 词 / 53.72 KiB",
+        "51.23 GiB（基准 9.5x）",
+        "完整保留调用栈",
+        "零唤醒 GC，仅适合极高频热连接"
+      ]
+    },
+    {
+      "name": "活跃（仅年轻代）",
+      "subtitle": "heap_sizes[10]",
+      "badge": "常规态",
+      "tone": "amber",
+      "cells": [
+        "2,691 词 / 21.02 KiB",
+        "20.05 GiB（基准 3.7x）",
+        "完整保留调用栈",
+        "零唤醒 GC，适合每秒持续收发连接"
+      ]
+    },
+    {
+      "name": "erlang:hibernate/0",
+      "subtitle": "OTP 28+ 推荐",
+      "badge": "最优折中",
+      "tone": "green",
+      "cells": [
+        "725 词 / 5.66 KiB",
+        "5.40 GiB（降 73.1%）",
+        "保留 16 词原栈与 catch",
+        "首包触发扩堆 GC；gen_server 默认首选"
+      ]
+    },
+    {
+      "name": "erlang:hibernate/3",
+      "subtitle": "经典弃栈重启",
+      "badge": "极致省栈",
+      "tone": "blue",
+      "cells": [
+        "710 词 / 5.55 KiB",
+        "5.29 GiB（比 /0 省 114 MiB）",
+        "清空栈仅留 1 词哨兵",
+        "需经 proc_lib:hibernate/3 重装 catch"
+      ]
+    }
+  ],
+  "note": "来源：calc/04.py（64-bit，S_RESERVED=4 词，存活 600 词对照 EMQX #19850 4.8 KiB 观测）"
+}

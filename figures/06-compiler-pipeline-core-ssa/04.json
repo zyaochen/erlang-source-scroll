@@ -1,0 +1,85 @@
+{
+  "type": "matrix_diff",
+  "title": "类型格六大有限界常数守住收敛速度并框定精度上界",
+  "subtitle": "beam_types 与 beam_ssa_type 通过硬截断防止编译期类型爆炸，再经 Type 块 v4 喂给 JIT",
+  "badge": "参数矩阵",
+  "width": 1240,
+  "name_col_width": 205,
+  "name_col_title": "界常数与源码位置",
+  "columns": ["OTP 29.2 设定值", "约束对象与触发时机", "超界后的降级行为", "对运行期 JIT 的影响"],
+  "rows": [
+    {
+      "name": "ATOM_SET_SIZE",
+      "subtitle": "beam_types.hrl:88",
+      "badge": "原子集合",
+      "tone": "blue",
+      "cells": [
+        "5 个原子",
+        "#t_atom.elements 枚举集上限",
+        "并集超过 5 个即拓宽为 #t_atom{elements=any}",
+        "仅保留 is_atom 判定，无法消除精确原子分发"
+      ]
+    },
+    {
+      "name": "TUPLE_ELEMENT_LIMIT",
+      "subtitle": "beam_types.hrl:156",
+      "badge": "元组字段",
+      "tone": "teal",
+      "cells": [
+        "12 个槽位 (1-based)",
+        "#t_tuple.elements 追踪的最大索引",
+        "第 13 个及以后字段一律丢弃视为 any，保 meet 单调",
+        "超大记录的后段字段在 JIT 端退化为动态检查"
+      ]
+    },
+    {
+      "name": "TUPLE_SET_LIMIT",
+      "subtitle": "beam_types.hrl:196",
+      "badge": "记录并集",
+      "tone": "amber",
+      "cells": [
+        "12 种带标签元组",
+        "record_set 按 {Arity, Tag} 追踪的分支数",
+        "超过 12 种合并为宽泛 #t_tuple{} 丢失精细标签",
+        "超过 12 分支的多态记录分发减少特化收益"
+      ]
+    },
+    {
+      "name": "MAX_TYPE_DEPTH",
+      "subtitle": "beam_types.hrl:197",
+      "badge": "嵌套深度",
+      "tone": "purple",
+      "cells": [
+        "4 层嵌套",
+        "元组/列表/函数类型递归嵌套上限",
+        "beam_types:limit_depth/2 将第 5 层起截断为 any",
+        "深层嵌套结构（如 purerl ADT）止步外层 4 层"
+      ]
+    },
+    {
+      "name": "RETURN_LIMIT",
+      "subtitle": "beam_ssa_type.erl:59",
+      "badge": "返回条目",
+      "tone": "red",
+      "cells": [
+        "30 个 #b_ret{} 终结器",
+        "单函数 success_type_set 分组阈值",
+        "超 30 个返回点即无条件折叠为单一宽泛成功类型",
+        "巨型查表函数不再拖慢调用点扫描，但丢失窄返回"
+      ]
+    },
+    {
+      "name": "NUM_BITS & Type v4",
+      "subtitle": "beam_bounds.erl:46",
+      "badge": "值域编码",
+      "tone": "green",
+      "cells": [
+        "128-bit 算术 / 64-bit 落盘",
+        "beam_bounds 区间推导与 Type 块编码",
+        "超 128-bit 退回 any；Type 块按 2–19 字节紧凑编码",
+        "64-bit 范围内小整数免去 Bignum 溢出分支判断"
+      ]
+    }
+  ],
+  "note": "来源：OTP 29.2 beam_types.hrl / beam_types.erl:1850-1924 / beam_ssa_type.erl:59 / beam_bounds.erl:46"
+}

@@ -1,0 +1,27 @@
+{
+  "type": "decision_tree",
+  "title": "编译慢、OOM 或优化回退的四步定位与开关决策树",
+  "subtitle": "先用 +time 锁定耗时 Pass，再按根因选择重构、降级或升级补丁",
+  "badge": "排障树",
+  "width": 1240,
+  "nodes": [
+    {"id": "root", "kind": "question", "label": "编译期异常：先跑 erlc +time", "detail": "分离前端 / SSA / validator 耗时占比", "tone": "blue"},
+    {"id": "q_type", "kind": "question", "label": "耗时卡在 beam_ssa_type？", "detail": "递归值域或巨型函数签名不收敛", "tone": "amber"},
+    {"id": "q_val", "kind": "question", "label": "耗时卡在 beam_validator？", "detail": "strong/weak 呈指数增长或 OOM", "tone": "amber"},
+    {"id": "q_rt", "kind": "question", "label": "编译正常但运行期拷贝高？", "detail": "位语法建子串或选择性接收扫描邮箱", "tone": "teal"},
+    {"id": "rec_type", "kind": "recommend", "label": "升级 OTP 29.2 补丁或拆分函数", "detail": "核查 PR #11566；应急对单模块试 +no_type_opt 验证", "tone": "green"},
+    {"id": "rec_val", "kind": "recommend", "label": "分片自动生成代码并限深匹配", "detail": "拆成 <=500 子句模块并行编译，升级含 #5920 的 OTP", "tone": "green"},
+    {"id": "rec_optinfo", "kind": "recommend", "label": "开 +bin_opt_info / +recv_opt_info", "detail": "按编译器警告消除逃逸尾部与未绑定 Ref", "tone": "green"},
+    {"id": "anti", "kind": "antipattern", "label": "反模式：全局关 +no_ssa_opt 上线", "detail": "丧失类型引导 JIT 与 BSM/Recv 优化，仅可作单文件临时应急", "tone": "red"}
+  ],
+  "edges": [
+    {"from": "root", "to": "q_type", "label": "SSA 类型占比 >50%", "tone": "amber"},
+    {"from": "root", "to": "q_val", "label": "validator 占比 >50%", "tone": "amber"},
+    {"from": "root", "to": "q_rt", "label": "编译 <1s 但热点慢", "tone": "teal"},
+    {"from": "q_type", "to": "rec_type", "label": "确认单模块瓶颈", "tone": "green"},
+    {"from": "q_val", "to": "rec_val", "label": "生成代码/深嵌套", "tone": "green"},
+    {"from": "q_val", "to": "anti", "label": "一刀切关全局优化", "tone": "red"},
+    {"from": "q_rt", "to": "rec_optinfo", "label": "逐行定位逃逸点", "tone": "green"}
+  ],
+  "note": "来源：OTP 29.2 compile.erl / beam_ssa_bsm.erl / beam_ssa_recv.erl / #5915 / #11534"
+}

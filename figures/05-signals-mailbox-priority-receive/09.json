@@ -1,0 +1,28 @@
+{
+  "type": "spacetime",
+  "title": "十五万积压三方案时序：从死亡螺旋到亚毫秒插队",
+  "subtitle": "24 发送者 35k msg/s 持续 10 秒压向 20k msg/s 消费者（积压 150,000 条 = 38.4 MB）的对照轨迹",
+  "badge": "算例对照",
+  "width": 1160,
+  "lane_height": 96,
+  "nodes": [
+    {"id": "cfgA", "label": "方案 A (基线)", "role": "on_heap + 无优化", "tone": "red", "icon": "crash"},
+    {"id": "cfgB", "label": "方案 B (堆外+标记)", "role": "off_heap + recv_marker", "tone": "amber", "icon": "server"},
+    {"id": "cfgC", "label": "方案 C (全栈治理)", "role": "+ EEP 76 priority", "tone": "green", "icon": "crown"},
+    {"id": "mon", "label": "监控 / 降载控制面", "role": "50k 阈值发降载", "tone": "blue", "icon": "bolt"}
+  ],
+  "events": [
+    {"node": "cfgA", "t": 4.2, "kind": "crash", "label": "单次 GC 扫 24 ms + 扫队占核 75%", "tone": "red"},
+    {"node": "cfgB", "t": 5.5, "kind": "dot", "label": "GC 扫队 0 ms，但降载指令排 7.50 s", "tone": "amber"},
+    {"node": "cfgC", "t": 3.4, "kind": "commit", "label": "优先插队 0.05 ms 送达并启动降载", "pos": "above", "tone": "green"}
+  ],
+  "messages": [
+    {"from": "mon", "to": "cfgC", "t1": 2.4, "t2": 3.2, "label": "50k 阈值：send(PrioAlias, shed, [priority])", "mono": true, "tone": "green"},
+    {"from": "mon", "to": "cfgB", "t1": 2.4, "t2": 8.2, "label": "普通 FIFO 降载指令（排队 2.50 s–7.50 s）", "tone": "amber", "dashed": true},
+    {"from": "mon", "to": "cfgA", "t1": 2.4, "t2": 9.2, "label": "普通 FIFO 指令沉底 + GC 拖垮吞吐", "tone": "red", "dashed": true}
+  ],
+  "callouts": [
+    {"node": "cfgC", "t": 7.4, "text": "方案 B 消除 GC 24.0 ms 扫队与 7.50 ms 选择性接收扫描；方案 C 再将控制面送达延迟从 2,500–7,500 ms 压至 0.05 ms（50,000x–150,000x）。", "side": "bottom", "tone": "green"}
+  ],
+  "note": "来源：calc/05.py 5.4 节示意算例（按 OTP 29.2 源码常数与 20k msg/s 消费速率复算）"
+}

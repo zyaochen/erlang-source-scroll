@@ -1,0 +1,69 @@
+{
+  "type": "log_tape",
+  "title": "compile.erl 四段管线将源码降维为 32 个默认顶层 Pass",
+  "subtitle": "每跨过一道 IR 边界，抽象层级下沉一层，并保留对应转储开关供线上排障",
+  "badge": "管线剖面",
+  "width": 1240,
+  "panels": [
+    {
+      "label": "前半段：Erlang AST 与 Core Erlang（12 个默认顶层 Pass）",
+      "callout": "前端 8 遍产出合法 Core Erlang，Core 层 4 遍完成折叠与别名整理；独立 Kernel Erlang 层已合并",
+      "replicas": [
+        {
+          "label": "前端 AST (8 遍)",
+          "role": "parse -> v3_core",
+          "tone": "blue",
+          "entries": [
+            {"idx": 1, "cmd": "parse + transform", "state": "committed"},
+            {"idx": 2, "cmd": "erl_lint (-unsafe)", "state": "committed"},
+            {"idx": 3, "cmd": "beam_docs + dirs", "state": "committed"},
+            {"idx": 4, "cmd": "expand_records", "state": "committed"},
+            {"idx": 5, "cmd": "v3_core (from_keys)", "state": "committed"}
+          ]
+        },
+        {
+          "label": "Core 层 (4 遍)",
+          "role": "sys_core_*",
+          "tone": "teal",
+          "entries": [
+            {"idx": 6, "cmd": "sys_core_fold", "state": "committed"},
+            {"idx": 7, "cmd": "sys_core_alias", "state": "committed"},
+            {"idx": 8, "cmd": "core_transforms", "state": "normal"},
+            {"idx": 9, "cmd": "sys_core_bsm", "state": "committed"}
+          ]
+        }
+      ]
+    },
+    {
+      "label": "后半段：BEAM SSA、双校验与 IFF 汇编（20 个默认顶层 Pass）",
+      "callout": "beam_ssa_opt 展开含 45 个子 Pass；beam_validator 在代码生成后与后优化后各设一道强弱闸口",
+      "replicas": [
+        {
+          "label": "SSA 优化 (10 遍)",
+          "role": "beam_ssa_*",
+          "tone": "amber",
+          "entries": [
+            {"idx": 10, "cmd": "beam_core_to_ssa", "state": "committed"},
+            {"idx": 11, "cmd": "bool/share/recv/bsm", "state": "committed"},
+            {"idx": 12, "cmd": "beam_ssa_opt (45子)", "state": "conflict"},
+            {"idx": 13, "cmd": "pre_cg + codegen", "state": "committed"},
+            {"idx": 14, "cmd": "validator_strong", "state": "committed"}
+          ]
+        },
+        {
+          "label": "ASM 落盘 (10 遍)",
+          "role": "beam_a -> .beam",
+          "tone": "green",
+          "entries": [
+            {"idx": 15, "cmd": "a/block/jump/clean", "state": "committed"},
+            {"idx": 16, "cmd": "trim/flatten/z", "state": "committed"},
+            {"idx": 17, "cmd": "validator_weak", "state": "committed"},
+            {"idx": 18, "cmd": "beam_asm (Type v4)", "state": "committed"},
+            {"idx": 19, "cmd": "save_binary .beam", "state": "committed"}
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "来源：OTP 29.2 lib/compiler/src/compile.erl:1745-1906 & beam_ssa_opt.erl:247-322 & calc/06.py"
+}

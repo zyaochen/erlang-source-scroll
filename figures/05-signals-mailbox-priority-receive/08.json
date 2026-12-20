@@ -1,0 +1,27 @@
+{
+  "type": "decision_tree",
+  "title": "邮箱与信号治理选型树：按积压与紧急度定策略",
+  "subtitle": "从扇入并发度、积压深度、接收模式与控制面实时性四个维度收敛到最小必要机制",
+  "badge": "治理选型",
+  "width": 1220,
+  "nodes": [
+    {"id": "q1", "kind": "question", "label": "进程是否高扇入（多发送者）或可能积压超千条消息？"},
+    {"id": "o_on", "kind": "recommend", "label": "保持默认 on_heap（短队列低开销）", "detail": "无需额外分配，自发自收免拷贝；监控 message_queue_len 基线即可", "tone": "teal"},
+    {"id": "q2", "kind": "question", "label": "队列中是否需做请求应答或跨消息类型选择性接收？"},
+    {"id": "o_off_fifo", "kind": "recommend", "label": "开启 off_heap + 顺序消费", "detail": "spawn_opt 或 init/1 设 message_queue_data=off_heap，零 GC 扫队并按需开 64 槽缓冲", "tone": "green"},
+    {"id": "q3", "kind": "question", "label": "过载时是否须在毫秒内响应降载、停机或监控信号？"},
+    {"id": "o_marker", "kind": "recommend", "label": "off_heap + recv_marker 优化", "detail": "全部子句绑定新 Ref（make_ref/monitor/alias），编译加 +recv_opt_info 核验 OPTIMIZED", "tone": "blue"},
+    {"id": "o_prio", "kind": "recommend", "label": "off_heap + EEP 76 优先消息通道", "detail": "alias([priority]) 仅授信给监控/上级，配合 monitor/link [priority] 与 long_message_queue", "tone": "purple"},
+    {"id": "warn_anti", "kind": "antipattern", "label": "反模式：长队列里动态切 mqd 或泄露优先别名", "detail": "反复切换反复迁移整队；向业务泛发 priority 别名会把优先区变成新的长队列", "tone": "red"}
+  ],
+  "edges": [
+    {"from": "q1", "to": "o_on", "label": "否（低扇入短队列）", "tone": "teal"},
+    {"from": "q1", "to": "q2", "label": "是（高扇入 / 易积压）", "tone": "blue"},
+    {"from": "q2", "to": "o_off_fifo", "label": "否（全匹配 FIFO）", "tone": "green"},
+    {"from": "q2", "to": "q3", "label": "是（含选择性接收）", "tone": "blue"},
+    {"from": "q3", "to": "o_marker", "label": "否（仅普通 RPC）", "tone": "blue"},
+    {"from": "q3", "to": "o_prio", "label": "是（紧急流控 / 退出）", "tone": "purple"},
+    {"from": "o_prio", "to": "warn_anti", "label": "常见踩坑", "tone": "red"}
+  ],
+  "note": "来源：OTP 29.2 erl_message.c、beam_ssa_recv.erl、EEP 76 与 Erlang Efficiency Guide"
+}

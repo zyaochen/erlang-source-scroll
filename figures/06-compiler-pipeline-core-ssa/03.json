@@ -1,0 +1,31 @@
+{
+  "type": "state_machine",
+  "title": "beam_ssa_opt 用六阶段交替固定点驱动 45 个子 Pass 收敛",
+  "subtitle": "核心优化循环在正反调用序间交替推进，遇不动点或达 16 轮上限即退出",
+  "badge": "状态机",
+  "width": 1220,
+  "row_height": 140,
+  "states": [
+    {"id": "pro", "label": "Prologue (10 子遍)", "sub": "拆块 / 合并 Phi / CSE / 活跃", "row": 0, "col": 0, "tone": "slate"},
+    {"id": "mod", "label": "Module (2 子遍)", "sub": "bc_size + type_start 签名", "row": 0, "col": 1, "tone": "blue"},
+    {"id": "fix", "label": "Fixpoint (13 子遍)", "sub": "dead / cse / sink / type_continue", "row": 0, "col": 2, "tone": "amber"},
+    {"id": "early", "label": "Early Epilogue (5)", "sub": "type_finish / float / switch", "row": 1, "col": 2, "tone": "teal"},
+    {"id": "alias", "label": "Epilogue Module (1)", "sub": "beam_ssa_alias (<=16 轮)", "row": 1, "col": 1, "tone": "purple"},
+    {"id": "late", "label": "Late Epilogue (14)", "sub": "bsm / 合并块 / 写 Type 范围", "row": 1, "col": 0, "tone": "green"}
+  ],
+  "transitions": [
+    {"from": "pro", "to": "mod", "label": "单次 post-order", "tone": "blue"},
+    {"from": "mod", "to": "fix", "label": "FuncDb + 签名就绪", "tone": "blue"},
+    {"from": "fix", "to": "fix", "label": "SSA 或类型变更且 N>0 (正反序交替)", "tone": "amber", "curve": -40},
+    {"from": "fix", "to": "early", "label": "Repeat 为空 或 满 16 轮", "tone": "teal"},
+    {"from": "early", "to": "alias", "label": "类型定型后算别名", "tone": "purple"},
+    {"from": "alias", "to": "late", "label": "收敛写注解 / 超限放弃修改", "tone": "green"}
+  ],
+  "guards_title": "固定点安全守卫（OTP 29.2 beam_ssa_opt.erl & beam_ssa_alias.erl）",
+  "guards": [
+    "模块含 load_nif/2 或启用 no_module_opt 时 FuncDb 置空，全部函数参数回退 any，禁止跨函数假设",
+    "beam_ssa_opt 固定点满 16 轮直接返回已化简的合法 SSA；beam_ssa_alias 未收敛或触发 too_deep 则整体丢弃别名改写",
+    "OTP 29.2 已从 epilogue_module_passes 摘除 ssa_opt_destructive_update，仅保留 beam_ssa_alias 注解"
+  ],
+  "note": "来源：OTP 29.2 beam_ssa_opt.erl:53-120 & 247-322、beam_ssa_alias.erl:33 & 112-132"
+}

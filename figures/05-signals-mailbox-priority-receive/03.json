@@ -1,0 +1,39 @@
+{
+  "type": "quorum_ring",
+  "mode": "quorum",
+  "title": "64 槽外队列缓冲拓扑：按发送者哈希保序消争用",
+  "subtitle": "仅 off_heap 且争用计数超 50 时动态安装，按 from 哈希落槽，64-bit 原子位图引导接收方批量排空",
+  "badge": "并发缓冲",
+  "width": 1180,
+  "body_height": 470,
+  "nodes": [
+    {"id": "p1", "label": "Sender A", "tag": "hash(A)%64=3", "angle": -90, "tone": "blue", "icon": "server"},
+    {"id": "p2", "label": "Sender B", "tag": "hash(B)%64=19", "angle": -18, "tone": "blue", "icon": "server"},
+    {"id": "p3", "label": "Sender C", "tag": "hash(C)%64=47", "angle": 54, "tone": "teal", "icon": "server"},
+    {"id": "buf", "label": "64 槽缓存行数组", "tag": "nonempty_slots 64b", "angle": 126, "tone": "amber", "icon": "bolt"},
+    {"id": "rx", "label": "Receiver", "tag": "off_heap + MSGQ", "angle": 198, "tone": "green", "icon": "crown"}
+  ],
+  "groups": [
+    {"label": "并发发送者（零互相阻塞）", "members": ["p1", "p2", "p3"], "tone": "blue"},
+    {"label": "接收汇聚（按位图批扫）", "members": ["buf", "rx"], "tone": "green"}
+  ],
+  "edges": [
+    {"from": "p1", "to": "buf", "label": "仅锁 slot[3] 并置位 bit 3", "tone": "blue", "curve": 18},
+    {"from": "p2", "to": "buf", "label": "仅锁 slot[19] 并置位 bit 19", "tone": "blue", "curve": -16},
+    {"from": "p3", "to": "buf", "label": "仅锁 slot[47] 并置位 bit 47", "tone": "teal", "curve": 16},
+    {"from": "buf", "to": "rx", "label": "xchg nonempty_slots 批量拼接 sig_inq", "tone": "green", "curve": -18}
+  ],
+  "side_notes": [
+    {
+      "title": "自适配升降级滞回",
+      "text": "trylock 失败超 50 次安装；每 8192 轮 flush 统计总入队数，低于 12288 次（<1.5 次/轮）即卸载并交 Thread Progress 安全回收。",
+      "tone": "amber"
+    },
+    {
+      "title": "24 发送者实测分摊",
+      "text": "24 个独立发送者期望分散到 20.14 个槽位（均摊 1.19 发送者/槽）；官方 32 核基准在 16 发送者小消息场景测得 520x 接收吞吐提升。",
+      "tone": "green"
+    }
+  ],
+  "note": "来源：OTP 29.2 erl_message.h:50-57,407-446、erl_proc_sig_queue.c:10240-10695 与 calc/05.py"
+}

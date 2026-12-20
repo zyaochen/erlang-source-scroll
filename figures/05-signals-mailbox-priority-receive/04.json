@@ -1,0 +1,68 @@
+{
+  "type": "matrix_diff",
+  "title": "堆内与堆外邮箱对比：拷贝成本与回收停顿取舍",
+  "subtitle": "OTP 29.2 默认仍为 on_heap；高积压或高扇入进程必须显式切 off_heap 规避 GC 扫队雪崩",
+  "badge": "模式对比",
+  "width": 1220,
+  "name_col_width": 195,
+  "name_col_title": "评估维度",
+  "columns": ["on_heap（OTP 29.2 默认）", "off_heap（堆外模式）", "源码关键机制与数字"],
+  "rows": [
+    {
+      "name": "发送方分配路径",
+      "subtitle": "erts_try_alloc_message",
+      "badge": "快路径 vs 零抢锁",
+      "tone": "blue",
+      "cells": [
+        "尝试 trylock 接收方 MAIN 锁直写进程堆；失败退回 HeapFragment",
+        "绝不抢接收方 MAIN 锁，一律分配合并堆外 ErtsMessage 块",
+        "erl_message.c:622-691；自发自收 on_heap 免拷贝（msize=0）"
+      ]
+    },
+    {
+      "name": "Minor GC 扫描范围",
+      "subtitle": "erl_gc.c 根集",
+      "badge": "核心分水岭",
+      "tone": "red",
+      "cells": [
+        "每次 GC 必拉取外队列并扫描全部积压消息（move_msg_to_heap）",
+        "GC 完全跳过 sig_qs，待消费消息不进根集、零扫描开销",
+        "10 万条 256 B 消息：on_heap 扫 16.0 ms/GC vs off_heap 0.00 ms"
+      ]
+    },
+    {
+      "name": "接收消费开销",
+      "subtitle": "remove_message",
+      "badge": "附加挂链",
+      "tone": "amber",
+      "cells": [
+        "已在进程堆的消息直接释放 ErtsMessageRef，零附加挂载",
+        "调 erts_save_message_in_proc 将 hfrag 挂入 p->msg_frag 与 MSO",
+        "小消息稳态场景 off_heap 略增数个百分点分配与拷贝开销"
+      ]
+    },
+    {
+      "name": "多核写锁扩展性",
+      "subtitle": "64 槽缓冲支持",
+      "badge": "520x 差距",
+      "tone": "green",
+      "cells": [
+        "禁止安装 64 槽缓冲数组，多发送者串行争抢 MAIN 与 MSGQ 锁",
+        "争用超 50 次自动启用 64 槽哈希缓冲，彻底消解单锁拥堵",
+        "erl_proc_sig_queue.c:10662；16 发送者基准吞吐差 520x"
+      ]
+    },
+    {
+      "name": "动态切换代价",
+      "subtitle": "process_flag",
+      "badge": "禁止反复横跳",
+      "tone": "purple",
+      "cells": [
+        "off_heap 切回 on_heap 立即卸载 64 槽缓冲，后续入队恢复堆内",
+        "on_heap 切 off_heap 经 Thread Progress 屏障后整队迁出堆外",
+        "erl_message.c:1022-1135；建议在 spawn_opt 或 init/1 一次性设定"
+      ]
+    }
+  ],
+  "note": "来源：OTP 29.2 erl_message.c、erl_gc.c、erl_process.c:132 与 calc/05.py"
+}

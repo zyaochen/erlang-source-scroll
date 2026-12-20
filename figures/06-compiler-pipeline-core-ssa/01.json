@@ -1,0 +1,62 @@
+{
+  "type": "evolution_chain",
+  "title": "BEAM 编译器四代演进：从栈式直译到 SSA 别名与安全收紧",
+  "subtitle": "每代中间表示升级都为了突破上一代局部优化的天花板（R5B–OTP 29.2）",
+  "badge": "演进链",
+  "width": 1240,
+  "cols": 4,
+  "steps": [
+    {
+      "era": "R5B–R6B (1998–1999)",
+      "title": "Core 与 Kernel 双层 IR",
+      "problem": "早期 BEAM 指令超 300 条且在扁平字节码上难以做数据流优化",
+      "breakthrough": "精简指令集至 78 条并引入 Core Erlang 与 Kernel Erlang 降糖",
+      "new_pain": "扁平指令序列缺少控制流图与单赋值，跨基本块类型推导受限",
+      "tone": "slate"
+    },
+    {
+      "era": "OTP 22 (2019)",
+      "title": "全面切入 BEAM SSA",
+      "problem": "beam_bsm 等汇编级优化走到极限，跨函数类型与位语法复用乏力",
+      "breakthrough": "底层重写为 BEAM SSA，引入模块级类型格分析与 16 轮固定点",
+      "new_pain": "类型信息止步编译期，运行期仍缺类型引导特化与原生机器码",
+      "tone": "blue"
+    },
+    {
+      "era": "OTP 24–28 (2021–2025)",
+      "title": "Type 块喂给 JIT 与别名分析",
+      "problem": "BeamAsm JIT 需要静态类型，循环追加二进制与改记录堆垃圾重",
+      "breakthrough": "输出 Type 块 v4 喂给 JIT；OTP 26–28 上线别名分析与原地更新",
+      "new_pain": "字面量起源回溯未覆盖全部取元素指令，埋下越界改写风险",
+      "tone": "amber"
+    },
+    {
+      "era": "OTP 29.2 (2026)",
+      "title": "单遍 Core-to-SSA 与安全收紧",
+      "problem": "CVE-2026-133560 暴露字面量污染与段错误，旧式代码缺安全门禁",
+      "breakthrough": "合并移除独立 Kernel 层，摘除破坏性更新，补齐 unsafe 与 Map 优化",
+      "new_pain": "保留别名注解与运行时原地指令，等待完备字面量隔离后重开",
+      "tone": "green"
+    }
+  ],
+  "branches": [
+    {
+      "title": "吞吐导向路线（Type 引导 JIT）",
+      "detail": "beam_ssa_type 产出 Type 块 v4，经 beam_asm 随模块加载供 BeamAsm 裁剪动态类型检查",
+      "tone": "teal"
+    },
+    {
+      "title": "安全边界路线（双验证 + 静态门禁）",
+      "detail": "erl_lint 的 unsafe 属性前移拦截，beam_validator_strong 与 weak 双关守住虚拟机内存安全",
+      "tone": "purple"
+    }
+  ],
+  "sticky_notes": [
+    {
+      "title": "OTP 29.2 管线规模",
+      "text": "默认 32 个顶层 Pass 串联，beam_ssa_opt 内含 45 个子 Pass 声明，展开共 76 个变换单元。",
+      "tone": "amber"
+    }
+  ],
+  "note": "来源：OTP 29.2 compile.erl / beam_core_to_ssa.erl / beam_ssa_opt.erl / GHSA-75q3-ppwc-2ghp"
+}

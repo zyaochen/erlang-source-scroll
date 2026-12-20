@@ -1,0 +1,30 @@
+{
+  "type": "spacetime",
+  "title": "进程表遍历双路径时序：倒置读写锁快照对无锁分批迭代",
+  "subtitle": "1,048,576 槽位表上，processes/0 分 1,049 块抢写锁建大表，processes_next/1 零锁按批产 PID",
+  "badge": "遍历时序",
+  "width": 1160,
+  "lane_height": 96,
+  "nodes": [
+    {"id": "spawn", "label": "并发 Spawn/Exit", "role": "持 rlock 改表", "tone": "amber", "icon": "bolt"},
+    {"id": "ptab", "label": "erts_proc PTab", "role": "1,048,576 槽位", "tone": "blue", "icon": "server"},
+    {"id": "old", "label": "processes/0", "role": "erts_ptab_list", "tone": "red", "icon": "clock"},
+    {"id": "new", "label": "processes_next/1", "role": "OTP 28+ 迭代器", "tone": "green", "icon": "crown"}
+  ],
+  "events": [
+    {"node": "spawn", "t": 2.4, "t2": 4.2, "kind": "gc_pause", "label": "被写锁短暂阻塞", "pos": "above", "tone": "red"},
+    {"node": "old", "t": 5.5, "kind": "crash", "label": "峰值 22.89 MiB", "tone": "red"},
+    {"node": "new", "t": 8.6, "kind": "dot", "label": "单批 <=62.52 KiB", "tone": "green"}
+  ],
+  "messages": [
+    {"from": "spawn", "to": "ptab", "t1": 0.7, "t2": 1.6, "label": "rlock 多核并发写槽位", "tone": "amber"},
+    {"from": "old", "to": "ptab", "t1": 2.0, "t2": 3.4, "label": "rwlock 扫 1,000 槽 × 1,049 块", "mono": true, "tone": "red"},
+    {"from": "ptab", "to": "old", "t1": 3.8, "t2": 5.0, "label": "收集全量 PID(15.26 MiB 链表)", "tone": "red"},
+    {"from": "new", "to": "ptab", "t1": 6.2, "t2": 7.4, "label": "0 锁 + MEMBAR 扫 max_pids*25", "mono": true, "tone": "green"},
+    {"from": "ptab", "to": "new", "t1": 7.6, "t2": 8.4, "label": "返回 {NextIx, Batch} (<=4000 PID)", "mono": true, "tone": "green"}
+  ],
+  "callouts": [
+    {"node": "new", "t": 7.2, "text": "一致性取舍：迭代器保证遍历全周期始终存活的进程必出现，放弃严格瞬时快照换零锁与恒定堆占用。", "side": "bottom", "tone": "green"}
+  ],
+  "note": "来源：OTP 29.2 erl_ptab.c:746, 1473 / internal_doc/PTables.md / calc/04.py（100 万活进程）"
+}

@@ -1,0 +1,23 @@
+{
+  "type": "decision_tree",
+  "title": "进程内存治理选型树：先判活跃度再定休眠与遍历",
+  "subtitle": "按进程生命周期与驻留比例逐层分流，避开高频休眠抖动与全表扫描内存尖刺",
+  "badge": "治理选型",
+  "width": 1160,
+  "nodes": [
+    {"id": "q1", "kind": "question", "label": "进程是否长寿且单批请求后空闲超数秒？"},
+    {"id": "o_short", "kind": "recommend", "label": "按峰值配 min_heap_size，用完即退出", "detail": "短命任务或每秒收发进程跳过休眠；调高 min_heap_size 减少初期多次小堆 GC", "tone": "blue"},
+    {"id": "q2", "kind": "question", "label": "调用栈深浅与异常捕获是否需保留？"},
+    {"id": "o_hib0", "kind": "recommend", "label": "OTP 28+ erlang:hibernate/0（配合 hibernate_after 5s）", "detail": "保留栈帧与 try/catch，停用或对齐保活采样定时器防止反复惊醒", "tone": "green"},
+    {"id": "o_hib3", "kind": "recommend", "label": "proc_lib:hibernate/3（需兼容旧版 OTP）", "detail": "清栈重装异常处理器；切勿裸调 erlang:hibernate/3 丢掉崩溃日志上下文", "tone": "amber"},
+    {"id": "warn", "kind": "antipattern", "label": "反模式：调低 fullsweep_after 替代休眠或高频调 processes/0", "detail": "EMQX 实测 fullsweep_after=20 反令内存增速升至 51 MiB/h；巡检应改用 processes_iterator/0", "tone": "red"}
+  ],
+  "edges": [
+    {"from": "q1", "to": "o_short", "label": "否（短命/高频热连接）", "tone": "blue"},
+    {"from": "q1", "to": "q2", "label": "是（百万空闲长连接）", "tone": "green"},
+    {"from": "q2", "to": "o_hib0", "label": "保留栈（OTP 28+ 首选）", "tone": "green"},
+    {"from": "q2", "to": "o_hib3", "label": "旧版 OTP / 极致清栈", "tone": "amber"},
+    {"from": "o_hib0", "to": "warn", "label": "常见误区", "tone": "red"}
+  ],
+  "note": "来源：OTP 29.2 gen_server.erl / EMQX PR #19092 & #19850 / erlang/otp PR #9129 & #9406"
+}

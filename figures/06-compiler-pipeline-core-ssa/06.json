@@ -1,0 +1,37 @@
+{
+  "type": "quorum_ring",
+  "title": "四重边界框定不可变语义下的破坏性更新安全区",
+  "subtitle": "任意一层失守（别名为假、变量未死、未从字面量剥离）都会破坏进程隔离契约",
+  "badge": "安全域",
+  "width": 1220,
+  "body_height": 440,
+  "mode": "quorum",
+  "center_label": "安全原地更新",
+  "center_sub": "4 条件交集",
+  "nodes": [
+    {"id": "uniq", "label": "unique 状态", "tag": "SS 图无共享", "angle": -135, "tone": "blue"},
+    {"id": "dead", "label": "源变量死亡", "tag": "killset 命中", "angle": -45, "tone": "teal"},
+    {"id": "heap", "label": "堆上新鲜分配", "tag": "非 LitT 字面量", "angle": 45, "tone": "green"},
+    {"id": "noreuse", "label": "剥离 reuse 提示", "tag": "无上游别名回流", "angle": 135, "tone": "amber"},
+    {"id": "lit", "label": "共享字面量区", "tag": "跨进程只读", "x": 0.87, "y": 0.25, "tone": "red"},
+    {"id": "other", "label": "其他进程堆", "tag": "消息/ETS 共享", "x": 0.87, "y": 0.75, "tone": "red"}
+  ],
+  "groups": [
+    {"label": "编译期可证明安全交集", "members": ["uniq", "dead", "heap", "noreuse"], "tone": "green"},
+    {"label": "禁写隔离红区", "members": ["lit", "other"], "tone": "red"}
+  ],
+  "edges": [
+    {"from": "uniq", "to": "dead", "label": "单活引用", "tone": "blue"},
+    {"from": "dead", "to": "heap", "label": "非字面量", "tone": "teal"},
+    {"from": "heap", "to": "noreuse", "label": "去 reuse", "tone": "green"},
+    {"from": "heap", "to": "lit", "label": "漏追越界 (CVE)", "tone": "red", "dashed": true}
+  ],
+  "side_notes": [
+    {
+      "title": "深度硬熔断",
+      "text": "beam_ssa_ss 设 ARGS_DEPTH=4、SS_DEPTH=30，destructive_update 设 ELEMENT_DEPTH=15；超限抛 too_deep 回退零改写。",
+      "tone": "amber"
+    }
+  ],
+  "note": "来源：OTP 29.2 beam_ssa_alias.erl / beam_ssa_ss.erl:66-67 / beam_ssa_destructive_update.erl:116"
+}

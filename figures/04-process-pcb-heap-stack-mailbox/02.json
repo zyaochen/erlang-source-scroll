@@ -1,0 +1,52 @@
+{
+  "type": "log_tape",
+  "title": "单进程 327 词初始剖面：PCB 热区与相向栈堆",
+  "subtitle": "64-bit BEAM 新建空闲进程占 2,616 B（PCB 94 词 + 堆栈共享块 233 词），栈堆相向生长共享红区",
+  "badge": "内存剖面",
+  "width": 1160,
+  "panels": [
+    {
+      "label": "(a) struct process PCB（fix_alloc 分配，约 94 词 / 752 B）与挂件指针",
+      "replicas": [
+        {
+          "label": "PCB 热区",
+          "role": "erl_process.h",
+          "icon": "bolt",
+          "tone": "blue",
+          "commit_idx": 4,
+          "entries": [
+            {"idx": 1, "term": "PTab", "cmd": "common(id/links)", "state": "committed"},
+            {"idx": 2, "term": "JIT", "cmd": "htop / stop", "state": "committed"},
+            {"idx": 3, "term": "JIT", "cmd": "freason/fvalue", "state": "committed"},
+            {"idx": 4, "term": "JIT", "cmd": "fcalls / flags", "state": "committed"},
+            {"idx": 5, "term": "Regs", "cmd": "def_arg_reg[6]", "state": "committed"},
+            {"idx": 6, "term": "Heap", "cmd": "heap/hend/old", "state": "committed"},
+            {"idx": 7, "term": "Ext", "cmd": "off_heap/dict", "state": "committed"}
+          ]
+        }
+      ],
+      "callout": "htop/stop 与 freason/fvalue 成对紧邻排布，ARM64 BeamAsm 可用单条 STP 指令批量访存"
+    },
+    {
+      "label": "(b) 年轻代共享连续块（eheap_alloc 分配，H_DEFAULT_SIZE = 233 词 / 1,864 B）",
+      "replicas": [
+        {
+          "label": "Heap/Stack",
+          "role": "低址→高址",
+          "icon": "server",
+          "tone": "green",
+          "commit_idx": 3,
+          "entries": [
+            {"idx": 1, "term": "heap", "cmd": "已分配对象 ↑", "state": "committed"},
+            {"idx": 2, "term": "htop→", "cmd": "空闲缓冲区间", "state": "committed"},
+            {"idx": 3, "term": "limit", "cmd": "S_REDZONE(3w)", "state": "pending"},
+            {"idx": 4, "term": "←stop", "cmd": "Y 栈帧 ↓", "state": "committed"},
+            {"idx": 5, "term": "hend", "cmd": "CP(1w) exit哨兵", "state": "committed"}
+          ]
+        }
+      ],
+      "callout": "HeapWordsLeft = (stop - S_REDZONE) - htop；触碰红区即触发 GC 或切入 mbuf 堆碎片（OTP 29.2 erl_vm.h）"
+    }
+  ],
+  "note": "来源：OTP 29.2 erl_process.h:1043 / erl_vm.h:66,117 / Efficiency Guide (327 words = 2,616 B)"
+}

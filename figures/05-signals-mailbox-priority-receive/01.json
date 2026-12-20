@@ -1,0 +1,62 @@
+{
+  "type": "evolution_chain",
+  "title": "BEAM 邮箱四代演进：从单锁收发到优先插队",
+  "subtitle": "每当多核并发或长邮箱压穿旧假设，ERTS 就拆解一层耦合（OTP R13–29.2）",
+  "badge": "演进链",
+  "width": 1240,
+  "cols": 4,
+  "steps": [
+    {
+      "era": "R13–OTP 18",
+      "title": "内外双锁与堆内拷贝",
+      "problem": "早期单锁收发阻塞频繁，大消息阻塞发送方与 GC",
+      "breakthrough": "拆出外队列锁与进程主锁，R14A 引入单函数内接收标记",
+      "new_pain": "长邮箱下 on_heap 拖垮 GC，跨函数 receive 仍退化 O(N)",
+      "tone": "slate"
+    },
+    {
+      "era": "OTP 19–22",
+      "title": "堆外邮箱与三段信号",
+      "problem": "重队列进程每次 Minor GC 必须遍历十万级积压消息",
+      "breakthrough": "引入 off_heap 堆外邮箱，拆分为外/中/内三段异步信号队列",
+      "new_pain": "多对一并发发送仍争抢同一把外队列锁 MSGQ",
+      "tone": "amber"
+    },
+    {
+      "era": "OTP 24–26",
+      "title": "跨函数标记与 64 槽缓冲",
+      "problem": "跨函数调用与 send_request 无法触发接收优化，多发一写锁拥堵",
+      "breakthrough": "beam_ssa_recv 全模块标记（8 槽）+ 64 槽外队列缓冲（520x 吞吐）",
+      "new_pain": "紧急流控与退出消息仍排在普通长队尾，查队需 O(N) 扫描",
+      "tone": "blue"
+    },
+    {
+      "era": "OTP 28–29.2",
+      "title": "EEP 76 优先消息插队",
+      "problem": "过载进程无法在亚毫秒内收到流控通知或上级退出信号",
+      "breakthrough": "opt-in 优先别名/监控/链接，经 pq_end/pq_cont 标记安全插队",
+      "new_pain": "需严控优先别名分发边界，防止滥用演变为新队头拥堵",
+      "tone": "green"
+    }
+  ],
+  "branches": [
+    {
+      "title": "高扇入汇聚进程路线",
+      "detail": "启用 message_queue_data=off_heap，零 GC 扫队并按需激活 64 槽无争用缓冲",
+      "tone": "teal"
+    },
+    {
+      "title": "过载防饿死控制面路线",
+      "detail": "组合 long_message_queue 监控与 alias([priority])，亚毫秒级送达降载指令",
+      "tone": "purple"
+    }
+  ],
+  "sticky_notes": [
+    {
+      "title": "核心不变量",
+      "text": "同一发送者到同一接收者的信号顺序永不颠倒；所有优化都在保序前提下解除不必要同步。",
+      "tone": "amber"
+    }
+  ],
+  "note": "来源：OTP 29.2 erl_proc_sig_queue.c / erl_message.c / beam_ssa_recv.erl / EEP 76"
+}

@@ -1,0 +1,61 @@
+{
+  "type": "matrix_diff",
+  "title": "四大编译器诊断工具对照：从位语法逃逸到内嵌 SSA 断言",
+  "subtitle": "把编译器内部决策外显为可进 CI 的确定性信号，而非盲猜性能退化",
+  "badge": "工具矩阵",
+  "width": 1240,
+  "name_col_width": 210,
+  "name_col_title": "诊断开关 / 工具",
+  "columns": ["触发位置与源码模块", "输出信号与定位粒度", "典型误报或盲区", "工程落地建议"],
+  "rows": [
+    {
+      "name": "+bin_opt_info",
+      "subtitle": "beam_ssa_bsm.erl:962",
+      "badge": "位语法复用",
+      "tone": "blue",
+      "cells": [
+        "beam_ssa_bsm 结束后收集",
+        "逐行报告上下文复用或子串创建原因",
+        "信息类警告数量多，易淹没普通告警",
+        "按需对热路径协议解析模块定向开启"
+      ]
+    },
+    {
+      "name": "+recv_opt_info",
+      "subtitle": "beam_ssa_recv.erl:868",
+      "badge": "选择性接收",
+      "tone": "teal",
+      "cells": [
+        "beam_ssa_recv 结束后收集",
+        "标明 reserve/use 命中或未优化扫描点",
+        "跨模块传递 Ref 时静态无法追踪绑定",
+        "对高吞吐 RPC/gen_server 模块做回归核查"
+      ]
+    },
+    {
+      "name": "+time 与 +diffable",
+      "subtitle": "compile.erl:1891",
+      "badge": "耗时与回归",
+      "tone": "amber",
+      "cells": [
+        "compile 驱动层与 asm_passes 末段",
+        "打印每 Pass 秒数/内存，产出可 diff .S",
+        "仅看总耗时难定位单个慢函数，需配合拆分",
+        "大模块性能回归与升级 OTP 前做基准比对"
+      ]
+    },
+    {
+      "name": "{check_ssa, post_ssa_opt}",
+      "subtitle": "ssa_checks.md",
+      "badge": "SSA 断言",
+      "tone": "green",
+      "cells": [
+        "beam_ssa_opt 后执行 %ssa% 注释断言",
+        "直接断言指令 op、参数与 result_type",
+        "绑定具体 SSA 形态，随 OTP 大版本可能微调",
+        "用于核心底层库防优化回退的单元测试"
+      ]
+    }
+  ],
+  "note": "来源：OTP 29.2 compile.erl / beam_ssa_bsm.erl / beam_ssa_recv.erl / internal_doc/ssa_checks.md"
+}

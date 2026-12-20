@@ -1,0 +1,34 @@
+{
+  "type": "spacetime",
+  "title": "别名分析与破坏性更新协作时序：起源漏追如何击穿字面量区",
+  "subtitle": "展示 OTP 26–29.1 的三阶段改写路径与 CVE-2026-133560 故障切入点（OTP 29.2 已摘除）",
+  "badge": "时序剖面",
+  "width": 1240,
+  "lane_height": 76,
+  "nodes": [
+    {"id": "aa", "label": "beam_ssa_alias", "role": "共享状态图", "tone": "blue"},
+    {"id": "du", "label": "destructive_update", "role": "起源回溯+补丁", "tone": "amber"},
+    {"id": "rt", "label": "BEAM / JIT 运行时", "role": "inplace/private_append", "tone": "teal"},
+    {"id": "lit", "label": "全局共享字面量区", "role": "LitT 只读契约", "tone": "red"}
+  ],
+  "messages": [
+    {"from": "aa", "to": "du", "t1": 0.5, "t2": 1.2, "label": "1. 标字面量 unique + dies=true", "tone": "blue"},
+    {"from": "du", "to": "du", "t1": 1.6, "t2": 2.3, "label": "2. 正常路径: 追到 <<>> 改 bs_writable_binary", "tone": "green"},
+    {"from": "du", "to": "rt", "t1": 2.6, "t2": 3.3, "label": "3. 正常路径: 发 private_append / inplace", "tone": "green"},
+    {"from": "aa", "to": "du", "t1": 4.9, "t2": 5.6, "label": "4. 缺陷路径: 经 map_get/get_tl 取出字面量", "tone": "red"},
+    {"from": "du", "to": "rt", "t1": 6.0, "t2": 6.8, "label": "5. 回溯中断未重建, 仍发 inplace/private_append", "tone": "red", "style": "dashed"},
+    {"from": "rt", "to": "lit", "t1": 7.1, "t2": 7.9, "label": "6. 原地覆写共享字面量或触发 SIGSEGV (139)", "tone": "red"}
+  ],
+  "events": [
+    {"node": "du", "t": 5.8, "label": "fiv_track 漏匹配", "tone": "red", "kind": "crash", "pos": "above"},
+    {"node": "lit", "t": 8.1, "label": "全节点跨进程污染/崩溃", "tone": "red", "kind": "crash", "pos": "below"}
+  ],
+  "partitions": [
+    {"t1": 3.7, "t2": 4.1, "after_row": 0, "label": "正常路径 vs 漏洞路径分界"}
+  ],
+  "callouts": [
+    {"node": "du", "t": 1.9, "text": "正常路径安全: 字面量已改由堆上分配", "side": "top", "tone": "green"},
+    {"node": "lit", "t": 7.5, "text": "OTP 29.2 移除破坏性更新 Pass 封堵此路径", "side": "bottom", "tone": "purple"}
+  ],
+  "note": "来源：OTP 29.2 beam_ssa_alias.erl / beam_ssa_destructive_update.erl & GHSA-75q3-ppwc-2ghp"
+}

@@ -1,0 +1,40 @@
+{
+  "type": "quorum_ring",
+  "mode": "quorum",
+  "title": "每进程隔离内存域与堆外挂件：共享不可变数据边界",
+  "subtitle": "年轻代、老年代与进程字典严格私属，仅堆外大二进制与全局字面量允许零拷贝跨进程共享",
+  "badge": "归属隔离",
+  "width": 1160,
+  "body_height": 500,
+  "nodes": [
+    {"id": "pcb", "label": "PCB (fix_alloc)", "tag": "94词/752B", "angle": -90, "tone": "blue", "icon": "crown"},
+    {"id": "yheap", "label": "年轻代+栈", "tag": "eheap 233词起", "angle": -28, "tone": "green", "icon": "server"},
+    {"id": "oheap", "label": "老年代+mbuf", "tag": "eheap 按需建", "angle": 32, "tone": "green", "icon": "server"},
+    {"id": "pdict", "label": "ProcDict", "tag": "std_alloc 88B起", "angle": 95, "tone": "amber", "icon": "server"},
+    {"id": "mso", "label": "Refc Binary", "tag": "binary_alloc >64B", "angle": 155, "tone": "purple", "icon": "bolt"},
+    {"id": "lit", "label": "全局字面量区", "tag": "只读零拷贝", "angle": 212, "tone": "teal", "icon": "bolt"}
+  ],
+  "groups": [
+    {"label": "进程私有回收域（无全局 STW）", "members": ["pcb", "yheap", "oheap", "pdict"], "tone": "green"},
+    {"label": "节点级共享不可变数据", "members": ["mso", "lit"], "tone": "purple"}
+  ],
+  "edges": [
+    {"from": "pcb", "to": "yheap", "label": "heap/htop/stop", "tone": "blue", "curve": -16},
+    {"from": "yheap", "to": "oheap", "label": "Minor GC 晋升", "tone": "green", "curve": -16},
+    {"from": "pdict", "to": "yheap", "label": "桶指向堆上{K,V}", "tone": "amber", "dashed": true, "curve": 18},
+    {"from": "yheap", "to": "mso", "label": "MSO 链表追踪", "tone": "purple", "dashed": true, "curve": 24}
+  ],
+  "side_notes": [
+    {
+      "title": "proc_lib 隐性开销",
+      "text": "gen_server 启动即写入 $ancestors 与 $initial_call，立刻触发 8 槽位 ProcDict（88 B）分配。",
+      "tone": "amber"
+    },
+    {
+      "title": "退出瞬间回收",
+      "text": "私有堆与 ProcDict 随进程退出整块归还分配器，不触发全局 GC 停顿。",
+      "tone": "green"
+    }
+  ],
+  "note": "来源：OTP 29.2 erl_alloc.types / erl_process_dump.c / lib/stdlib/src/proc_lib.erl"
+}

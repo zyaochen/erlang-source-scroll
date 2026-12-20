@@ -1,0 +1,29 @@
+{
+  "type": "state_machine",
+  "title": "堆内切堆外状态机：线程进度屏障护航零漏扫",
+  "subtitle": "process_flag(message_queue_data, off_heap) 分两阶段提交，等待全托管线程跨纪元后才放开 GC 跳过队列",
+  "badge": "切换状态机",
+  "width": 1160,
+  "row_height": 176,
+  "states": [
+    {"id": "on", "label": "ON_HEAP", "sub": "FS_ON_HEAP_MSGQ，GC 必扫队", "row": 0, "col": 0, "tone": "blue", "icon": "server"},
+    {"id": "chng", "label": "OFF_HEAP_CHNG", "sub": "置原子位 + 等 Thread Progress", "row": 0, "col": 1, "tone": "amber", "icon": "clock"},
+    {"id": "segv", "label": "OTP 24.3.3 缺陷", "sub": "CHNG 期漏拉外队列致 GC 崩溃", "row": 0, "col": 2, "tone": "red", "icon": "crash"},
+    {"id": "off", "label": "OFF_HEAP 稳态", "sub": "FS_OFF_HEAP_MSGQ，GC 零扫队", "row": 1, "col": 0, "tone": "green", "icon": "crown"},
+    {"id": "move", "label": "MOVE_OFF_HEAP", "sub": "收 ADJ_MSGQ 信号迁出旧消息", "row": 1, "col": 1, "tone": "teal", "icon": "bolt"}
+  ],
+  "transitions": [
+    {"from": "on", "to": "chng", "label": "process_flag(..., off_heap)", "tone": "amber", "curve": -18},
+    {"from": "chng", "to": "segv", "label": "PR #5934 前：GC 漏 fetch", "tone": "red", "curve": -18},
+    {"from": "chng", "to": "move", "label": "全托管线程推进纪元", "tone": "teal", "curve": 18},
+    {"from": "move", "to": "off", "label": "清 FS_OFF_HEAP_MSGQ_CHNG", "tone": "green", "curve": 18},
+    {"from": "off", "to": "on", "label": "切回 on_heap 立即卸 64 槽", "tone": "blue", "curve": -18}
+  ],
+  "guards_title": "并发安全不变量（erl_message.c:1022-1135 & erl_gc.c:455）",
+  "guards": [
+    "写入屏障：先原子置位 ERTS_PSFLG_OFF_HEAP_MSGQ 并挂 Thread Progress 回调，确保此后所有并发发送方均走堆外路径",
+    "GC 兜底：只要处于 FS_ON_HEAP_MSGQ 或 FS_OFF_HEAP_MSGQ_CHNG，GC 前必须加 MSGQ 锁 fetch 外队列纳入根集（PR #5934 修复 #5933）",
+    "回切原子性：off_heap 切回 on_heap 在持 MSGQ 锁期间同步排空并卸载 64 槽缓冲，确保 on_heap 状态下缓冲永为空"
+  ],
+  "note": "来源：OTP 29.2 erl_message.c:1007-1135、erl_gc.c:455 与 OTP Issue #5933 / PR #5934"
+}

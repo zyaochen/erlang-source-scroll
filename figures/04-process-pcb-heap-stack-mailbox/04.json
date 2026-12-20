@@ -1,0 +1,63 @@
+{
+  "type": "log_tape",
+  "title": "斐波那契堆阶梯与缩容滞回带：低于 25% 才收缩",
+  "subtitle": "erl_gc.c 前 23 级按 1.618 倍增长至 833K 词，之后改 20% 步长；常规 Fullsweep 仅在占用 <25% 时缩容",
+  "badge": "增长阶梯",
+  "width": 1180,
+  "panels": [
+    {
+      "label": "(a) heap_sizes[] 两段式阶梯（64-bit 共 138 级，1 词 = 8 B）",
+      "replicas": [
+        {
+          "label": "Stage 1",
+          "role": "Fib+1 (0..22)",
+          "icon": "bolt",
+          "tone": "blue",
+          "commit_idx": 7,
+          "entries": [
+            {"idx": 0, "term": "0.09K", "cmd": "12 w", "state": "committed"},
+            {"idx": 5, "term": "默认", "cmd": "233 w", "state": "committed"},
+            {"idx": 10, "term": "20.2K", "cmd": "2,586 w", "state": "committed"},
+            {"idx": 12, "term": "52.9K", "cmd": "6,772 w", "state": "committed"},
+            {"idx": 16, "term": "vheap", "cmd": "46,422 w", "state": "committed"},
+            {"idx": 17, "term": "587K", "cmd": "75,113 w", "state": "committed"},
+            {"idx": 22, "term": "6.5M", "cmd": "833,026 w", "state": "committed"}
+          ]
+        },
+        {
+          "label": "Stage 2",
+          "role": "+20% (23..137)",
+          "icon": "server",
+          "tone": "teal",
+          "commit_idx": 4,
+          "entries": [
+            {"idx": 23, "term": "7.63M", "cmd": "999,631 w", "state": "committed"},
+            {"idx": 24, "term": "9.15M", "cmd": "1,199,557 w", "state": "committed"},
+            {"idx": 25, "term": "11.0M", "cmd": "1,439,468 w", "state": "committed"},
+            {"idx": 26, "term": "13.2M", "cmd": "1,727,361 w", "state": "committed"}
+          ]
+        }
+      ],
+      "callout": "VH_DEFAULT_SIZE=32,768 向上取整至 heap_sizes[16]=46,422 词（362.67 KiB）；23 级起防黄金比例指数爆炸"
+    },
+    {
+      "label": "(b) adjust_after_fullsweep 滞回带示例（当前堆 46,422 词 = 362.67 KiB）",
+      "replicas": [
+        {
+          "label": "滞回区间",
+          "role": "erl_gc.c:2086",
+          "icon": "clock",
+          "tone": "amber",
+          "commit_idx": 1,
+          "entries": [
+            {"idx": 1, "term": "<25%", "cmd": "<=11,605w 缩容", "state": "committed"},
+            {"idx": 2, "term": "25-75%", "cmd": "12,000w 滞留不缩", "state": "pending"},
+            {"idx": 3, "term": ">75%", "cmd": ">=34,817w 标增", "state": "conflict"}
+          ]
+        }
+      ],
+      "callout": "峰值冲上 46,422 词后若存活回落至 12,000 词（25.85%），常规 GC 不触发缩容，须靠 hibernate 精切"
+    }
+  ],
+  "note": "来源：OTP 29.2 erl_gc.c:265-291, 2070-2106 & calc/04.py"
+}

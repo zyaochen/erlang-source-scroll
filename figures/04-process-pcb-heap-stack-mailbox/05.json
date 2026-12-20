@@ -1,0 +1,31 @@
+{
+  "type": "spacetime",
+  "title": "保留栈休眠瘦身时序：临时汇集堆与精切重分配避碎片",
+  "subtitle": "OTP 28+ erlang:hibernate/0 保留调用栈，先全扫入 temp_alloc 再整体搬入精确新块",
+  "badge": "瘦身时序",
+  "width": 1160,
+  "lane_height": 96,
+  "nodes": [
+    {"id": "proc", "label": "Erlang 进程", "role": "i_hibernate 指令", "tone": "blue", "icon": "server"},
+    {"id": "gc", "label": "erts_hibernate", "role": "beam_common / erl_gc", "tone": "green", "icon": "bolt"},
+    {"id": "tmp", "label": "temp_alloc", "role": "临时汇集堆", "tone": "amber", "icon": "server"},
+    {"id": "eheap", "label": "eheap_alloc", "role": "精切终堆", "tone": "teal", "icon": "crown"}
+  ],
+  "events": [
+    {"node": "proc", "t": 1.2, "kind": "dot", "label": "收紧 arg_reg", "tone": "blue"},
+    {"node": "gc", "t": 2.4, "kind": "dot", "label": "查邮箱为空", "tone": "green"},
+    {"node": "gc", "t": 5.2, "kind": "dot", "label": "重定位堆/栈/FP", "tone": "green"},
+    {"node": "proc", "t": 7.8, "t2": 9.2, "kind": "gc_pause", "label": "清 ACTIVE 沉睡", "pos": "above", "tone": "purple"}
+  ],
+  "messages": [
+    {"from": "proc", "to": "gc", "t1": 0.6, "t2": 1.6, "label": "emit_i_hibernate(arity=0)", "mono": true, "tone": "blue"},
+    {"from": "gc", "to": "tmp", "t1": 2.8, "t2": 3.8, "label": "full_sweep_heaps 汇集活对象", "tone": "amber"},
+    {"from": "gc", "to": "eheap", "t1": 4.1, "t2": 5.0, "label": "分配 final_size = L+S_RES+S", "mono": true, "tone": "teal"},
+    {"from": "tmp", "to": "eheap", "t1": 5.4, "t2": 6.4, "label": "拷贝活堆+原栈, 释放旧堆/老年代/tmp", "tone": "green"},
+    {"from": "gc", "to": "proc", "t1": 6.8, "t2": 7.5, "label": "置 F_HIBERNATED 返回 ok", "mono": true, "tone": "purple"}
+  ],
+  "callouts": [
+    {"node": "eheap", "t": 4.6, "text": "为何不原地 realloc 缩小？OTP-7187 证实原地缩块会在大批量休眠时撕裂 Carrier 引发严重碎片。", "side": "bottom", "tone": "amber"}
+  ],
+  "note": "来源：OTP 29.2 jit/x86/instr_trace.cpp:254 / beam_common.c:1568 / erl_gc.c:1012-1134"
+}

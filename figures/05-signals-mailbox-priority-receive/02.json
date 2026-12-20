@@ -1,0 +1,59 @@
+{
+  "type": "log_tape",
+  "title": "三段式信号队列剖面：外中内隔离解耦收发锁",
+  "subtitle": "外队列受 MSGQ 锁保护；中队列用双链表跳过普通消息直达非消息信号；内队列只留已接收消息",
+  "badge": "三段队列",
+  "width": 1180,
+  "panels": [
+    {
+      "label": "(a) 外队列 sig_inq（MSGQ 锁）与中队列 sig_qs.cont（MAIN 锁）：双链表直跳非消息信号",
+      "replicas": [
+        {
+          "label": "外队列 sig_inq",
+          "role": "外部线程写入 (MSGQ 锁)",
+          "icon": "server",
+          "tone": "amber",
+          "commit_idx": 3,
+          "entries": [
+            {"idx": 1, "term": 1, "cmd": "Msg_4 (在途)", "state": "pending"},
+            {"idx": 2, "term": 2, "cmd": "EXIT_sig (nmsig)", "state": "conflict"},
+            {"idx": 3, "term": 1, "cmd": "Msg_5 (mlenoffs=1)", "state": "pending"}
+          ]
+        },
+        {
+          "label": "中队列 sig_qs.cont",
+          "role": "接收方私有 (MAIN 锁)",
+          "icon": "bolt",
+          "tone": "blue",
+          "commit_idx": 2,
+          "entries": [
+            {"idx": 1, "term": 1, "cmd": "Msg_3 (待移入)", "state": "pending"},
+            {"idx": 2, "term": 2, "cmd": "MON_DOWN (nmsig)", "state": "conflict"},
+            {"idx": 3, "term": 2, "cmd": "PROC_INFO (nmsig)", "state": "conflict"}
+          ]
+        }
+      ],
+      "callout": "erts_proc_sig_fetch 一次 O(1) 指针拼接将外队列整批移入中队列；无非消息信号且未开 trace 时直接并入内队列"
+    },
+    {
+      "label": "(b) 内队列 sig_qs.first..last（MAIN 锁）：receive 仅扫描内队列，save 指向当前匹配位置",
+      "replicas": [
+        {
+          "label": "内队列 sig_qs",
+          "role": "receive 唯一视图",
+          "icon": "crown",
+          "tone": "green",
+          "commit_idx": 4,
+          "entries": [
+            {"idx": 1, "term": 0, "cmd": "Msg_1 (已跳过)", "state": "committed"},
+            {"idx": 2, "term": 0, "cmd": "Msg_2 (save 指向)", "state": "committed"},
+            {"idx": 3, "term": 9, "cmd": "RECV_MARK (Ref)", "state": "pending"},
+            {"idx": 4, "term": 0, "cmd": "Msg_3 (新入队)", "state": "committed"}
+          ]
+        }
+      ],
+      "callout": "外队列处理预算上限 ERTS_SIG_HANDLE_REDS_MAX_PREFERED = 100 归约（占 4000 归约时间片 2.5%），防止信号风暴饿死业务推进"
+    }
+  ],
+  "note": "来源：OTP 29.2 erl_proc_sig_queue.h:46-80,284 & erl_message.h:337-405"
+}

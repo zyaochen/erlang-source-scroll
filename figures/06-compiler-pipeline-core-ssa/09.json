@@ -1,0 +1,66 @@
+{
+  "type": "log_tape",
+  "title": "大生成模块分片与循环原地更新的编译/内存双维对比",
+  "subtitle": "示意算例（calc/06.py）：8000 子句单函数分片降耗 26.3x，1 万次追加省流量 1895.6x",
+  "badge": "示意算例",
+  "width": 1300,
+  "panels": [
+    {
+      "label": "面板 A（示意）：自动生成路由函数规模膨胀与 16 模块并行分片对比",
+      "callout": "8000 子句单函数膨胀至 144,000 SSA 块、峰值 1614 MiB、耗时 149.69 s；拆为 16x500 子句（8 核 2 波）降至 5.69 s、单核峰值 84.0 MiB",
+      "replicas": [
+        {
+          "label": "单函数膨胀",
+          "role": "1 进程串行",
+          "tone": "red",
+          "entries": [
+            {"idx": 1, "cmd": "500: 84MiB 2.85s", "state": "normal"},
+            {"idx": 2, "cmd": "2000: 264MiB 20.5s", "state": "normal"},
+            {"idx": 3, "cmd": "8000: 1614MiB 150s", "state": "conflict"},
+            {"idx": 4, "cmd": "+no_ssa: 9.65s", "state": "ghost"}
+          ]
+        },
+        {
+          "label": "16 分片并行",
+          "role": "8 核 x 2 波",
+          "tone": "green",
+          "entries": [
+            {"idx": 1, "cmd": "波1: 8x500 2.85s", "state": "committed"},
+            {"idx": 2, "cmd": "波2: 8x500 2.85s", "state": "committed"},
+            {"idx": 3, "cmd": "墙钟 5.69s 26.3x", "state": "committed"},
+            {"idx": 4, "cmd": "峰值 84MiB 19.2x", "state": "committed"}
+          ]
+        }
+      ]
+    },
+    {
+      "label": "面板 B（机制算例）：二进制追加、元组更新与 OTP 29 常量 Map 推导式堆拷贝",
+      "callout": "10,000 次 64 B 追加：朴素拷贝 3052.06 MiB vs 翻倍写缓冲 1.610 MiB（1895.6x）；10 万键 Map 推导省 60.0% 临时堆",
+      "replicas": [
+        {
+          "label": "朴素不可变拷贝",
+          "role": "无原地/无简化",
+          "tone": "amber",
+          "entries": [
+            {"idx": 1, "cmd": "Bin1k: 30.55MiB", "state": "conflict"},
+            {"idx": 2, "cmd": "Bin10k: 3052.06MiB", "state": "conflict"},
+            {"idx": 3, "cmd": "Tup16: 12.97MiB", "state": "conflict"},
+            {"idx": 4, "cmd": "Map10万: 50万词", "state": "normal"}
+          ]
+        },
+        {
+          "label": "优化后路径",
+          "role": "翻倍/原地/from_keys",
+          "tone": "blue",
+          "entries": [
+            {"idx": 1, "cmd": "Bin1k: 0.123MiB", "state": "committed"},
+            {"idx": 2, "cmd": "Bin10k: 1.610MiB", "state": "committed"},
+            {"idx": 3, "cmd": "Tup16原地: 0词", "state": "committed"},
+            {"idx": 4, "cmd": "from_keys: 20万词", "state": "committed"}
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "来源：calc/06.py（按 OTP 29.2 64-bit 词长 8 B 与 v3_core/beam_ssa_destructive_update 机制推导）"
+}

@@ -1,0 +1,62 @@
+{
+  "type": "evolution_chain",
+  "title": "BEAM 进程模型四代演进：无锁表与保留栈休眠",
+  "subtitle": "从 32K 锁表、弃栈休眠到 OTP 27–29.2 百万默认上限、无锁迭代与保留栈休眠",
+  "badge": "演进主线",
+  "width": 1200,
+  "cols": 4,
+  "steps": [
+    {
+      "era": "第 1 代（R11B–R15B）",
+      "title": "锁保护进程表与 32K 上限",
+      "problem": "默认上限仅 32,768；查找与写表依赖表锁与引用计数",
+      "breakthrough": "引入 hibernate/3 与 OTP-7187 移块重分配减缓堆碎片",
+      "new_pain": "8 核以上查找触发缓存行乒乓，弃栈休眠需重写回调入口",
+      "tone": "slate"
+    },
+    {
+      "era": "第 2 代（R16B–OTP 26）",
+      "title": "无锁进程表与 262K 上限",
+      "problem": "多线程并发 spawn 竞争相邻槽位，表锁限制扩展性",
+      "breakthrough": "缓存行交错分布 + Thread Progress 延迟释放 + 倒置读写锁",
+      "new_pain": "processes/0 仍需分段写锁并全量拷贝，大节点扫描卡顿",
+      "tone": "amber"
+    },
+    {
+      "era": "第 3 代（OTP 27）",
+      "title": "百万默认上限与帧指针选项",
+      "problem": "262,144 默认上限频繁撞线；缺乏原生栈帧诊断支持",
+      "breakthrough": "默认 +P 升至 1,048,576（PR #7388）；引入 FP_RA 红区布局",
+      "new_pain": "休眠仍被迫用 hibernate/3 清栈，遍历进程表仍依赖 processes/0",
+      "tone": "blue"
+    },
+    {
+      "era": "第 4 代（OTP 28–29.2）",
+      "title": "保留栈休眠与无锁流式遍历",
+      "problem": "百万连接运维遍历易 OOM，gen_server 休眠丢失调用栈与 try/catch",
+      "breakthrough": "erlang:hibernate/0（PR #9406）+ processes_iterator/0（PR #9129）",
+      "new_pain": "需防范定时器撞期破坏休眠与大堆脏休眠唤醒竞态（#10651）",
+      "tone": "green"
+    }
+  ],
+  "branches": [
+    {
+      "title": "进程瘦身路线",
+      "detail": "gen_server 在 OTP 28+ 改调 erlang:hibernate/0，保留调用栈并释放老年代",
+      "tone": "blue"
+    },
+    {
+      "title": "全表巡检路线",
+      "detail": "erts_code_purger 与 literal_area_collector 全面切换至 processes_iterator/0",
+      "tone": "teal"
+    }
+  ],
+  "sticky_notes": [
+    {
+      "title": "演进主线",
+      "text": "OTP 29.2 默认进程上限 1,048,576，空进程 327 词（2,616 B），并原生支持保留栈 hibernate/0 与无锁迭代。",
+      "tone": "amber"
+    }
+  ],
+  "note": "来源：OTP 29.2 erl_process.h / erl_ptab.c / PR #7388 / #9129 / #9406"
+}

@@ -1,0 +1,49 @@
+{
+  "type": "log_tape",
+  "title": "优先消息双标记剖面：插队普通消息不破坏保序",
+  "subtitle": "EEP 76 在单条内队列中以 pq_end 划出队头优先区，以 pq_cont 记住普通扫描续接点",
+  "badge": "优先队列",
+  "width": 1180,
+  "panels": [
+    {
+      "label": "(a) 稳态插入：优先消息按到达次序插在 pq_end 之前，普通消息仍追加到 sig_qs.last 队尾",
+      "replicas": [
+        {
+          "label": "内队列 sig_qs",
+          "role": "FS_PRIO_MQ + END_MARK",
+          "icon": "crown",
+          "tone": "green",
+          "commit_idx": 3,
+          "entries": [
+            {"idx": 1, "term": 1, "cmd": "Prio_1 (alias)", "state": "committed"},
+            {"idx": 2, "term": 1, "cmd": "Prio_2 (DOWN)", "state": "committed"},
+            {"idx": 3, "term": 9, "cmd": "PRIO_Q_END", "state": "conflict"},
+            {"idx": 4, "term": 0, "cmd": "Ord_1 .. Ord_N", "state": "pending"}
+          ]
+        }
+      ],
+      "callout": "优先消息间严格保持到达顺序；即使 Ord 积压 100,000 条，20k msg/s 下 Prio_1 等待时间从 5,000 ms 降至 0.05 ms"
+    },
+    {
+      "label": "(b) 与普通扫描协同：扫描至普通区中段突来优先消息，插 pq_cont 记住原位并折返队头",
+      "replicas": [
+        {
+          "label": "折返扫描态",
+          "role": "FS_PRIO_MQ_SAVE",
+          "icon": "bolt",
+          "tone": "blue",
+          "commit_idx": 2,
+          "entries": [
+            {"idx": 1, "term": 1, "cmd": "save->Prio_3", "state": "committed"},
+            {"idx": 2, "term": 9, "cmd": "PRIO_Q_END", "state": "conflict"},
+            {"idx": 3, "term": 0, "cmd": "Ord_1..Ord_k", "state": "pending"},
+            {"idx": 4, "term": 8, "cmd": "PRIO_Q_CONT", "state": "conflict"},
+            {"idx": 5, "term": 0, "cmd": "Ord_k+1..N", "state": "pending"}
+          ]
+        }
+      ],
+      "callout": "若当前存在 recv_marker，prio_queue_check_recv_marks 只检查新到优先消息是否含该 Ref，未命中则不打断原标记位置"
+    }
+  ],
+  "note": "来源：OTP 29.2 erl_proc_sig_queue.c:8970-9488、erl_process.h:1675-1710 与 EEP 76"
+}

@@ -1,0 +1,27 @@
+{
+  "type": "state_machine",
+  "title": "大堆脏休眠唤醒竞态与定时器撞期失灵状态机",
+  "subtitle": "还原 OTP #10651 脏休眠唤醒丢失与 EMQX #19850 定时惊醒循环两条线上失效路径",
+  "badge": "故障状态机",
+  "width": 1160,
+  "row_height": 190,
+  "states": [
+    {"id": "active", "label": "Active 活跃态", "sub": "常规年轻代/老年代堆", "row": 0, "col": 0, "tone": "blue", "icon": "server"},
+    {"id": "dirty", "label": "Dirty GC Hibernate", "sub": "堆 >=131,072 词转脏核", "row": 0, "col": 1, "tone": "amber", "icon": "bolt"},
+    {"id": "hib", "label": "Hibernated 休眠态", "sub": "F_HIBERNATED 精切单堆", "row": 1, "col": 1, "tone": "green", "icon": "zzz"},
+    {"id": "stuck", "label": "Stuck 唤醒丢失", "sub": "mq_len>=1 仍滞留 waiting", "row": 1, "col": 0, "tone": "red", "icon": "crash"}
+  ],
+  "transitions": [
+    {"from": "active", "to": "dirty", "label": "大堆触发 F_DIRTY_GC_HIBERNATE", "tone": "amber", "curve": -28},
+    {"from": "dirty", "to": "hib", "label": "脏核精切完成清 ACTIVE", "tone": "green", "curve": 28},
+    {"from": "dirty", "to": "stuck", "label": "非消息+消息并发竞态(#10651)", "tone": "red", "curve": 55},
+    {"from": "hib", "to": "active", "label": "业务消息或定时器唤醒(#19850)", "tone": "amber", "curve": -55},
+    {"from": "stuck", "to": "active", "label": "新消息或 sys:get_state/1 唤醒", "tone": "blue", "style": "dashed", "curve": -28}
+  ],
+  "guards_title": "休眠稳定性护栏（OTP 29.2 + 业务层）",
+  "guards": [
+    "引擎层：OTP 27.3.4.8 / 28.3.2 / 29.2 已合入 PR #10696，修复脏休眠期间非消息信号与消息并发丢失唤醒",
+    "业务层：hibernate_after 低于 idle_timeout 且休眠时合并保活定时器，防每 30s 惊醒扩堆（EMQX #19850）"
+  ],
+  "note": "来源：erlang/otp#10651 & PR #10696 (2026) / emqx/emqx#19850 (2026)"
+}
