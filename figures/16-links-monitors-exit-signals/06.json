@@ -1,0 +1,25 @@
+{
+  "type": "decision_tree",
+  "title": "退出信号精确真值决策树：按来源原因与捕获位分流",
+  "subtitle": "对照 erl_proc_sig_queue.c handle_exit_signal 源码，逐层判定转换、忽略还是终止",
+  "badge": "语义决策树",
+  "width": 1220,
+  "nodes": [
+    {"id": "q1", "kind": "question", "label": "信号是否来自 exit/2,3（OP_EXIT）且原因 == kill？"},
+    {"id": "r_kill", "kind": "recommend", "label": "无视 trap_exit 强制终止，并将传播原因改写为 killed", "detail": "防止不可捕获的 kill 沿链接图无限级联，下游捕获者可接住 killed", "tone": "red"},
+    {"id": "q2", "kind": "question", "label": "接收进程是否置位 F_TRAP_EXIT（trap_exit = true）？"},
+    {"id": "r_trap", "kind": "recommend", "label": "转为 {'EXIT', From, Reason} 写入邮箱（可按 priority 插队）", "detail": "含 normal 与对端 exit(kill) 经链传播的 OP_EXIT_LINKED kill", "tone": "green"},
+    {"id": "q3", "kind": "question", "label": "原因是否为 normal 且未置 NORMAL_KILLS（非 exit(self(), normal)）？"},
+    {"id": "r_ign", "kind": "recommend", "label": "静默丢弃并释放信号（接收进程继续运行）", "detail": "对端正常退出或 exit_signal(self(), normal) 均走此分支", "tone": "blue"},
+    {"id": "r_die", "kind": "recommend", "label": "调用 erts_set_self_exiting(c_p, Reason) 终止并广播邻居", "detail": "exit(self(), normal) 因置位 exit2_suicide 也会命中此终止分支", "tone": "amber"}
+  ],
+  "edges": [
+    {"from": "q1", "to": "r_kill", "label": "是（不可捕获）", "tone": "red"},
+    {"from": "q1", "to": "q2", "label": "否", "tone": "blue"},
+    {"from": "q2", "to": "r_trap", "label": "是（捕获）", "tone": "green"},
+    {"from": "q2", "to": "q3", "label": "否（未捕获）", "tone": "amber"},
+    {"from": "q3", "to": "r_ign", "label": "是（忽略）", "tone": "blue"},
+    {"from": "q3", "to": "r_die", "label": "否（终止）", "tone": "amber"}
+  ],
+  "note": "来源：OTP 29.2 erl_proc_sig_queue.c:4738-4786 与 bif.c:1759-1772。"
+}

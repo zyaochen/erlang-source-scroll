@@ -1,0 +1,61 @@
+{
+  "type": "matrix_diff",
+  "title": "本地链接与监控容器对比：红黑树双向表对循环双链",
+  "subtitle": "ERTS 为每进程维护 links 红黑树、monitors 红黑树与 lt_monitors 循环双链三套隔离容器",
+  "badge": "容器对照",
+  "width": 1260,
+  "name_col_width": 190,
+  "name_col_title": "实体类型",
+  "columns": ["归属容器与索引键", "单实体 64-bit 占用", "查删与退出复杂度", "典型适用边界"],
+  "rows": [
+    {
+      "name": "本地 Link",
+      "subtitle": "ERTS_LNK_TYPE_PROC",
+      "badge": "双向去重",
+      "tone": "blue",
+      "cells": [
+        "两侧均入 ERTS_P_LINKS 红黑树，键为对端 PID",
+        "56 B/侧（一对 112 B），含 8 B unlinking",
+        "查删 O(log N)（十万项<=32步）；退出让出",
+        "监督树父子命运绑定，两进程间最多 1 条链接"
+      ]
+    },
+    {
+      "name": "本地 Monitor",
+      "subtitle": "ERTS_MON_TYPE_PROC",
+      "badge": "单向多实例",
+      "tone": "green",
+      "cells": [
+        "源端入 ERTS_P_MONITORS 红黑树；目标端入 lt_monitors 双链",
+        "144 B 共享单块（refc=2， 每侧计 72 B）",
+        "源端 demonitor O(log N)；目标端摘链 O(1)",
+        "请求响应、订阅观察、单向故障感知，可多次监控"
+      ]
+    },
+    {
+      "name": "远程 Link / Monitor",
+      "subtitle": "DIST_PROC + MonLnkDist",
+      "badge": "挂连接表",
+      "tone": "amber",
+      "cells": [
+        "本地端入红黑树；远程半块挂 DistEntry 的 mld 链或命名树",
+        "ErtsELink 160 B；DistMonitor 192 B（含别名 200 B）",
+        "断连扫 mld 发 noconnection，每项扣 40 归约",
+        "跨节点故障感知，受 connection_id 隔离旧信号"
+      ]
+    },
+    {
+      "name": "独立 Process Alias",
+      "subtitle": "ERTS_MON_TYPE_ALIAS",
+      "badge": "仅源端持有",
+      "tone": "purple",
+      "cells": [
+        "仅入创建者 ERTS_P_MONITORS 红黑树（键 4 词 PID-Ref）",
+        "112 B（refc=1，复用 target 槽存 PID-Ref）",
+        "入箱前红黑树查表 O(log K)，失活直接丢弃",
+        "防超时迟到回复污染邮箱；可叠加 priority 插队"
+      ]
+    }
+  ],
+  "note": "来源：OTP 29.2 erl_monitor_link.h、erl_ptab.h、dist.c 与 calc/16.py。"
+}

@@ -1,0 +1,34 @@
+{
+  "type": "spacetime",
+  "title": "双轮线程进度屏障：无读锁发布与安全延迟回收",
+  "subtitle": "put/2 与 erase/1 先等一轮 Thread Progress 让读者可见新内存，发布后再等第二轮才送旧数据进回收队列",
+  "badge": "并发时序",
+  "width": 1240,
+  "lane_height": 100,
+  "nodes": [
+    {"id": "writer", "label": "写入进程", "role": "put/2 或 erase/1", "tone": "amber", "icon": "bolt"},
+    {"id": "tp", "label": "Thread Progress", "role": "全局托管线程纪元", "tone": "blue", "icon": "clock"},
+    {"id": "aux", "label": "table_updater", "role": "延迟回调发布/删除", "tone": "teal", "icon": "crown"},
+    {"id": "reader", "label": "并发读者", "role": "get/1 零锁零屏障", "tone": "green", "icon": "server"},
+    {"id": "lac", "label": "字面量回收器", "role": "delete_tuple 判定", "tone": "red", "icon": "crash"}
+  ],
+  "events": [
+    {"node": "writer", "t": 1.0, "kind": "dot", "label": "抢写锁 + 拷贝新 LiteralArea", "tone": "amber"},
+    {"node": "tp", "t": 2.8, "kind": "commit", "label": "屏障 1: 全托管核推进", "pos": "above", "tone": "blue"},
+    {"node": "aux", "t": 4.2, "kind": "dot", "label": "发布新指针 + 放写锁", "pos": "above", "tone": "teal"},
+    {"node": "tp", "t": 7.4, "kind": "commit", "label": "屏障 2: 旧读者全部退出", "pos": "above", "tone": "blue"},
+    {"node": "lac", "t": 9.2, "kind": "dot", "label": "is_immed? 否即扫全节点", "tone": "red"}
+  ],
+  "messages": [
+    {"from": "writer", "to": "tp", "t1": 1.2, "t2": 2.5, "label": "schedule_later_op(table_updater)", "mono": true, "tone": "amber"},
+    {"from": "tp", "to": "aux", "t1": 3.0, "t2": 4.0, "label": "纪元1达标: 回调 table_updater", "tone": "blue"},
+    {"from": "aux", "to": "reader", "t1": 4.4, "t2": 5.2, "label": "set_bucket / set(the_hash_table)", "mono": true, "tone": "green"},
+    {"from": "aux", "to": "writer", "t1": 4.8, "t2": 5.8, "label": "release_update_permission 唤醒整群", "tone": "teal", "dashed": true},
+    {"from": "aux", "to": "tp", "t1": 5.8, "t2": 7.1, "label": "挂 delete_queue + scheduled_deleter", "tone": "blue"},
+    {"from": "tp", "to": "lac", "t1": 7.7, "t2": 9.0, "label": "纪元2达标: 删旧表并调用 delete_tuple", "tone": "red"}
+  ],
+  "callouts": [
+    {"node": "reader", "t": 2.0, "text": "屏障1消除 get/1 侧内存屏障开销；屏障2确保无任何在途 get/1 仍解引用旧表或旧元组；同值 EQ 写入直接跳过两轮屏障。", "side": "bottom", "tone": "blue"}
+  ],
+  "note": "来源：OTP 29.2 erl_bif_persistent.c:763-780 & 1173-1365、ThreadProgress.md"
+}

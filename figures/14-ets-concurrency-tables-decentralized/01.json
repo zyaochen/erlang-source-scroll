@@ -1,0 +1,62 @@
+{
+  "type": "evolution_chain",
+  "title": "ETS 并发演进：从单表锁到自适应锁与分片计数",
+  "subtitle": "每轮多核扩展都暴露上一代同步瓶颈，推动哈希表、有序树与计数层逐一细粒度化（OTP R11B–29.2）",
+  "badge": "演进链",
+  "width": 1240,
+  "cols": 4,
+  "steps": [
+    {
+      "era": "R11B–R13B",
+      "title": "表级单读写锁",
+      "problem": "多进程并发写入同一 ETS 表全部串行排队在单把 rwlock 上",
+      "breakthrough": "R13B 引入 write_concurrency 固定 64 锁桶，R14B 引入读偏向锁",
+      "new_pain": "ordered_set 仍锁整棵 AVL 树，且 64 核上固定 64 锁桶冲突率达 62.92%",
+      "tone": "slate"
+    },
+    {
+      "era": "OTP 22 (2019)",
+      "title": "CA-Tree 有序树",
+      "problem": "ordered_set 开启 write_concurrency 长期无效，多核并发插入吞吐反降",
+      "breakthrough": "用冲突自适应树动态分裂合并基准锁，2 核 4 进程提速 3.83x、极端超 100x",
+      "new_pain": "表项数与内存仍写同一全局原子字，跨核缓存行乒乓抵消细粒度锁收益",
+      "tone": "amber"
+    },
+    {
+      "era": "OTP 23 (2020)",
+      "title": "去中心化分片计数",
+      "problem": "集中式 nitems 与 memory 计数器在 64 核高频增删下成为全局串行点",
+      "breakthrough": "引入 ErtsFlxCtr 按调度器分片写独立缓存行，快照经 Thread Progress 汇总",
+      "new_pain": "哈希表仍停在编译期固定 64 锁桶，大表高并发写碰撞率居高不下",
+      "tone": "blue"
+    },
+    {
+      "era": "OTP 25–29.2",
+      "title": "自动锁桶与精细治理",
+      "problem": "固定 64 锁对小表浪费、对大表不足，且与读偏向锁叠加引发内存膨胀",
+      "breakthrough": "write_concurrency: auto 在 64–8192 锁间自适应伸缩，读偏向锁封顶 128",
+      "new_pain": "需按读写交替度与表数量权衡 +dcg/+rg/+zebwt 与深拷贝带宽",
+      "tone": "green"
+    }
+  ],
+  "branches": [
+    {
+      "title": "高频写入大表路线",
+      "detail": "选 write_concurrency: auto（默认开 decentralized_counters），读写交替时关闭 read_concurrency",
+      "tone": "teal"
+    },
+    {
+      "title": "大对象只读共享路线",
+      "detail": "大嵌套结构迁至 persistent_term 或将大载荷改存 Refc Binary，避免每次 lookup 深拷贝",
+      "tone": "purple"
+    }
+  ],
+  "sticky_notes": [
+    {
+      "title": "演进主线",
+      "text": "OTP 29.2 将锁粒度（auto 64–8192 / CA-Tree 最高 16 层）与计数分片（+dcg 上限 256）解耦治理。",
+      "tone": "amber"
+    }
+  ],
+  "note": "来源：OTP 29.2 erl_db.c / erl_db_hash.c / erl_db_catree.c / erl_flxctr.c 与 calc/14.py"
+}

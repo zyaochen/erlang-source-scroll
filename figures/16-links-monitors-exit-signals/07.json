@@ -1,0 +1,30 @@
+{
+  "type": "spacetime",
+  "title": "强杀隔离与别名丢弃时序：防级联崩溃与零脏消息",
+  "subtitle": "上半程展示 exit(B, kill) 改写 killed 护住监督者；下半程展示超时后别名在中段队列直接丢弃迟到回复",
+  "badge": "隔离时序",
+  "width": 1160,
+  "lane_height": 106,
+  "nodes": [
+    {"id": "sup", "label": "Supervisor", "role": "trap_exit=true", "tone": "green", "icon": "crown"},
+    {"id": "caller", "label": "Client A", "role": "monitor+alias", "tone": "blue", "icon": "server"},
+    {"id": "worker", "label": "Worker B", "role": "被强杀/慢回复", "tone": "amber", "icon": "server"},
+    {"id": "midq", "label": "A 中段信号队列", "role": "handle_altact_msg", "tone": "purple", "icon": "clock"}
+  ],
+  "events": [
+    {"node": "worker", "t": 2.3, "kind": "crash", "label": "改写 kill->killed", "tone": "red"},
+    {"node": "sup", "t": 4.2, "kind": "dot", "label": "捕获 EXIT killed", "tone": "green"},
+    {"node": "caller", "t": 6.4, "kind": "dot", "label": "超时 demonitor 删别名", "tone": "amber"},
+    {"node": "midq", "t": 9.1, "kind": "dot", "label": "查树失活 0.12us 丢弃", "tone": "purple"}
+  ],
+  "messages": [
+    {"from": "caller", "to": "worker", "t1": 0.9, "t2": 2.0, "label": "exit(B, kill) [OP_EXIT]", "mono": true, "tone": "red"},
+    {"from": "worker", "to": "sup", "t1": 2.6, "t2": 3.9, "label": "EXIT_LINKED(killed)", "mono": true, "tone": "green"},
+    {"from": "caller", "to": "worker", "t1": 5.0, "t2": 6.0, "label": "Req(Tag=[alias|Mref])", "mono": true, "tone": "blue"},
+    {"from": "worker", "to": "midq", "t1": 7.6, "t2": 8.9, "label": "迟到 Reply -> Mref", "mono": true, "tone": "amber", "dashed": true}
+  ],
+  "callouts": [
+    {"node": "midq", "t": 7.0, "text": "失活别名在中段队列直接回收内存，迟到回复永不进入 Client A 的内队列，避免万级邮箱扫描。", "side": "bottom", "tone": "purple"}
+  ],
+  "note": "来源：OTP 29.2 erl_proc_sig_queue.c:4768, 6030-6042、gen.erl:252-281 与 calc/16.py。"
+}

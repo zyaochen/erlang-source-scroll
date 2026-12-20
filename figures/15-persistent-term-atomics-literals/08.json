@@ -1,0 +1,27 @@
+{
+  "type": "decision_tree",
+  "title": "全局状态选型树：按读写比、数据类型与容忍度分流",
+  "subtitle": "先分离 64-bit 整数与任意复杂 term，再按更新频率与一致性要求落定唯一安全原语",
+  "badge": "原语选型",
+  "width": 1240,
+  "nodes": [
+    {"id": "q1", "kind": "question", "label": "共享状态是否可压缩为定长 64-bit 整数数组？"},
+    {"id": "q2", "kind": "question", "label": "是否需要 CAS、强顺序一致或高频读/put？"},
+    {"id": "o_atomics", "kind": "recommend", "label": "选用 atomics（含 compare_exchange）", "detail": "全屏障强序 + 极低内存；高并发写相邻槽按 8 槽间隔填充防伪共享", "tone": "amber"},
+    {"id": "o_counters", "kind": "recommend", "label": "选用 counters [write_concurrency]", "detail": "add/sub 线性扩展至 64 核；引用句柄存入 persistent_term 供全节点零拷贝读取", "tone": "green"},
+    {"id": "q3", "kind": "question", "label": "复杂 term 是否近乎只读（仅启动或低频整包发布）？"},
+    {"id": "o_pt", "kind": "recommend", "label": "选用 persistent_term（打包单键）", "detail": "初始化用 put_new/2；热开关优先用原子/小整数；读后忌长期驻留进程状态", "tone": "blue"},
+    {"id": "o_ets", "kind": "recommend", "label": "选用 ETS（read/write_concurrency）", "detail": "承担高频可变路由、会话缓存与批量查询；必要时配 decentralized_counters", "tone": "teal"},
+    {"id": "anti", "kind": "antipattern", "label": "反模式：把 persistent_term 当高频写缓存", "detail": "分钟级/秒级改写复杂 Map 会循环触发全节点扫描、2 并发全扫积压与 RSS 膨胀", "tone": "red"}
+  ],
+  "edges": [
+    {"from": "q1", "to": "q2", "label": "是（整数/标志/指标）", "tone": "green"},
+    {"from": "q1", "to": "q3", "label": "否（Map/Tuple/路由表）", "tone": "blue"},
+    {"from": "q2", "to": "o_atomics", "label": "是（CAS/强序/频繁读）", "tone": "amber"},
+    {"from": "q2", "to": "o_counters", "label": "否（高写低读统计）", "tone": "green"},
+    {"from": "q3", "to": "o_pt", "label": "是（启动写/低频整包）", "tone": "blue"},
+    {"from": "q3", "to": "o_ets", "label": "否（持续高频更新）", "tone": "teal"},
+    {"from": "o_pt", "to": "anti", "label": "高频改复杂值", "tone": "red"}
+  ],
+  "note": "来源：OTP 29.2 persistent_term / atomics / counters 官方文档与 EMQX #20477 / #18865"
+}

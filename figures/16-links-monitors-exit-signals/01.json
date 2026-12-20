@@ -1,0 +1,62 @@
+{
+  "type": "evolution_chain",
+  "title": "进程容错信号四代演进：从双锁同步到有序异步别名",
+  "subtitle": "从 OTP 20 前双进程加锁到 OTP 29.2 有序信号队列、新链接协议、内联别名与优先信号",
+  "badge": "四代演进",
+  "width": 1200,
+  "cols": 4,
+  "steps": [
+    {
+      "era": "OTP <= 20",
+      "title": "双进程主锁同步改表",
+      "problem": "建链撤链与监控需要直接改写对端进程表",
+      "breakthrough": "按 PID 排序双锁操作本地表，语义直观",
+      "new_pain": "多核跨核锁争用严重，高扇出进程退出卡死调度器",
+      "tone": "slate"
+    },
+    {
+      "era": "OTP 21–23.2",
+      "title": "三段异步信号队列",
+      "problem": "消除跨进程改表锁，统一本地与分布式路径",
+      "breakthrough": "外中内三段队列仅锁自身主锁，按序派发非消息信号",
+      "new_pain": "本地与远程共用旧撤链协议，并发建撤链可致半边链接",
+      "tone": "amber"
+    },
+    {
+      "era": "OTP 23.3–25",
+      "title": "新链接协议 + EEP 53 别名",
+      "problem": "旧撤链竞态破坏对称性，超时迟到回复污染邮箱",
+      "breakthrough": "引入 64 位撤链号与 TLA+ 校验；别名在入邮箱前丢弃废包",
+      "new_pain": "OTP 24–25 全局别名表曾在进程退出时触发 fix_alloc 泄漏",
+      "tone": "blue"
+    },
+    {
+      "era": "OTP 26–29.2",
+      "title": "内联别名 + 优先信号",
+      "problem": "全局别名表增维护开销，长邮箱阻塞关键退出与监控通知",
+      "breakthrough": "强制 DFLAG_V4_NC/UNLINK_ID 移除全局表；优先链接/监控/退出插队",
+      "new_pain": "非立即数崩溃原因仍按监控数深拷贝，高扇出需控载荷",
+      "tone": "green"
+    }
+  ],
+  "branches": [
+    {
+      "title": "双向对称容错（Link）",
+      "detail": "两侧各自持有 56 B ErtsILink 红黑树节点，按唯一撤链号与连接编号守住对称不变量",
+      "tone": "blue"
+    },
+    {
+      "title": "单向低耦合观测（Monitor + Alias）",
+      "detail": "144 B 单块双半共享 refc=2；叠加 EEP 53 别名可做到零脏消息进入内队列",
+      "tone": "green"
+    }
+  ],
+  "sticky_notes": [
+    {
+      "title": "源码基准",
+      "text": "全部结构体、协议状态机与信号队列路径核对于 Erlang/OTP 29.2（erl_monitor_link.h、erl_proc_sig_queue.c、NewLinking.tla）。",
+      "tone": "amber"
+    }
+  ],
+  "note": "来源：Erlang/OTP 29.2 源码、NewLinking.tla、EEP 53、EEP 76 与 PR #6072/#6073。"
+}

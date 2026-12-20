@@ -1,0 +1,38 @@
+{
+  "type": "quorum_ring",
+  "mode": "quorum",
+  "title": "跨节点断连隔离环：按连接编号屏蔽旧代幽灵信号",
+  "subtitle": "节点断连时由 DistEntry 的 mld 容器统一发 noconnection，新重连以递增 connection_id 免疫旧信号",
+  "badge": "分布隔离",
+  "width": 1140,
+  "body_height": 470,
+  "nodes": [
+    {"id": "p1", "label": "Local Proc", "tag": "links/monitors 树", "angle": -90, "tone": "blue", "icon": "crown"},
+    {"id": "mld1", "label": "mld (id=7)", "tag": "旧连接已标 dead", "angle": -18, "tone": "red", "icon": "crash"},
+    {"id": "rem1", "label": "Remote Node", "tag": "旧代远程进程", "angle": 54, "tone": "amber", "icon": "server"},
+    {"id": "mld2", "label": "mld (id=8)", "tag": "重连新实例 alive", "angle": 126, "tone": "green", "icon": "server"},
+    {"id": "sigq", "label": "Proc SigQ", "tag": "校验 conn_id", "angle": 198, "tone": "purple", "icon": "clock"}
+  ],
+  "groups": [
+    {"label": "旧代连接域 (conn_id=7, alive=0)", "members": ["mld1", "rem1"], "tone": "red"},
+    {"label": "新代活跃域 (conn_id=8, alive=1)", "members": ["p1", "mld2", "sigq"], "tone": "green"}
+  ],
+  "edges": [
+    {"from": "mld1", "to": "sigq", "label": "迟到 noconnection(7)", "tone": "red", "dashed": true, "curve": 18},
+    {"from": "p1", "to": "mld2", "label": "新建 ErtsELink(8)", "tone": "green", "curve": -16},
+    {"from": "sigq", "to": "p1", "label": "7 != 8 静默丢弃", "tone": "purple", "curve": 14}
+  ],
+  "side_notes": [
+    {
+      "title": "连接编号护栏",
+      "text": "erl_proc_sig_queue.c:4693 校验 xsigd->u.link.connection_id != elnk->dist->connection_id，确保旧断连广播不会误杀重连后新建的链接。",
+      "tone": "purple"
+    },
+    {
+      "title": "断连广播扣费",
+      "text": "dist.c 定义 ERTS_MON_LNK_FIRE_REDS = 40，10 万条远程监控断连分 1,000 个时间片让出释放，且 am_noconnection 走零分配发送。",
+      "tone": "blue"
+    }
+  ],
+  "note": "来源：OTP 29.2 erl_monitor_link.h:560-572、erl_proc_sig_queue.c:4693-4706 与 dist.c:302-345。"
+}

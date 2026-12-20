@@ -1,0 +1,40 @@
+{
+  "type": "quorum_ring",
+  "mode": "quorum",
+  "title": "ETS 所有权与 heir 移交：属主退出不丢失表数据",
+  "subtitle": "ETS 生命周期强绑定属主进程，erts_db_process_exiting 核验 started_interval 后移交或异步销毁",
+  "badge": "所有权拓扑",
+  "width": 1200,
+  "body_height": 470,
+  "nodes": [
+    {"id": "owner", "label": "Owner Worker", "tag": "当前属主 / 崩溃", "angle": -90, "tone": "red", "icon": "crash"},
+    {"id": "mgr", "label": "Heir Keeper", "tag": "长寿托管进程", "angle": -18, "tone": "green", "icon": "crown"},
+    {"id": "tab", "label": "ETS Table", "tag": "ets_alloc 堆外", "angle": 54, "tone": "blue", "icon": "server"},
+    {"id": "worker2", "label": "新 Worker", "tag": "监督树重启实例", "angle": 126, "tone": "teal", "icon": "bolt"},
+    {"id": "reader", "label": "并发读/写者", "tag": "protected/public", "angle": 198, "tone": "amber", "icon": "clock"}
+  ],
+  "groups": [
+    {"label": "控制面（属主与继承托管）", "members": ["owner", "mgr", "worker2"], "tone": "green"},
+    {"label": "数据面（堆外共享表与访问者）", "members": ["tab", "reader"], "tone": "blue"}
+  ],
+  "edges": [
+    {"from": "owner", "to": "mgr", "label": "退出移交 heir", "tone": "red", "curve": 28},
+    {"from": "mgr", "to": "tab", "label": "收 ETS-TRANSFER 接管", "tone": "green", "curve": 28},
+    {"from": "mgr", "to": "worker2", "label": "give_away/3 交回", "tone": "teal", "curve": -28},
+    {"from": "reader", "to": "tab", "label": "移交期持续读写", "tone": "amber", "dashed": true, "curve": 32},
+    {"from": "owner", "to": "tab", "label": "无 heir 置 DB_DELETE", "tone": "slate", "dashed": true, "curve": -24}
+  ],
+  "side_notes": [
+    {
+      "title": "防 PID 复用误寄",
+      "text": "give_away_to_heir 校验 heir 进程的 started_interval 与创建时记录一致，若 heir 已死且 PID 被复用则安全回退到销毁路径。",
+      "tone": "blue"
+    },
+    {
+      "title": "无消息变体与退出让出",
+      "text": "{heir, Pid} 省略 HeirData 时不发 ETS-TRANSFER；大表无 heir 销毁时 erts_db_process_exiting 按归约预算分批让出，不锁死调度器。",
+      "tone": "amber"
+    }
+  ],
+  "note": "来源：OTP 29.2 erl_db.c:3092-3148 & 4870-5105、erl_db_util.h:326-330"
+}

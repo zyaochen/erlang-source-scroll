@@ -1,0 +1,76 @@
+{
+  "type": "log_tape",
+  "title": "核心内存剖面：本地双树与监控单块共享的字节布局",
+  "subtitle": "64-bit 平台上 ErtsILink（56 B/侧）与 ErtsMonitorDataHeap（144 B 单块共享）字段对齐剖析",
+  "badge": "内存剖面",
+  "width": 1160,
+  "panels": [
+    {
+      "label": "(a) 本地 Link（ErtsILink，每端独立 56 B = 7 词，一对合计 112 B）与远程 Link（ErtsELink，160 B = 20 词）",
+      "replicas": [
+        {
+          "label": "ErtsILink",
+          "role": "56 B / 侧",
+          "icon": "server",
+          "tone": "blue",
+          "commit_idx": 4,
+          "entries": [
+            {"idx": 1, "term": 0, "cmd": "node union 32B", "state": "committed"},
+            {"idx": 2, "term": 32, "cmd": "other.item 8B", "state": "committed"},
+            {"idx": 3, "term": 40, "cmd": "offs+flags 8B", "state": "committed"},
+            {"idx": 4, "term": 48, "cmd": "unlinking 8B", "state": "committed"}
+          ]
+        },
+        {
+          "label": "ErtsELink",
+          "role": "160 B 共享",
+          "icon": "server",
+          "tone": "amber",
+          "commit_idx": 5,
+          "entries": [
+            {"idx": 1, "term": 0, "cmd": "proc half 48B", "state": "committed"},
+            {"idx": 2, "term": 48, "cmd": "dist half 48B", "state": "committed"},
+            {"idx": 3, "term": 96, "cmd": "refc+pad 8B", "state": "committed"},
+            {"idx": 4, "term": 104, "cmd": "oh/dist/id 24B", "state": "committed"},
+            {"idx": 5, "term": 128, "cmd": "ext_pid 32B", "state": "committed"}
+          ]
+        }
+      ],
+      "callout": "ErtsMonLnkNode 头部 32 B 复用为三合一联合体：挂红黑树（24 B）、挂双向循环链（16 B）或直接充当非消息信号（32 B）"
+    },
+    {
+      "label": "(b) 本地 Monitor（ErtsMonitorDataHeap，144 B = 18 词，refc=2 各计 72 B）与独立 Alias（112 B = 14 词）",
+      "replicas": [
+        {
+          "label": "MonitorHeap",
+          "role": "144 B 共享",
+          "icon": "crown",
+          "tone": "green",
+          "commit_idx": 5,
+          "entries": [
+            {"idx": 1, "term": 0, "cmd": "origin 48B", "state": "committed"},
+            {"idx": 2, "term": 48, "cmd": "target 48B", "state": "committed"},
+            {"idx": 3, "term": 96, "cmd": "ref Eterm 8B", "state": "committed"},
+            {"idx": 4, "term": 104, "cmd": "refc=2 8B", "state": "committed"},
+            {"idx": 5, "term": 112, "cmd": "ref_heap 32B", "state": "committed"}
+          ]
+        },
+        {
+          "label": "AliasData",
+          "role": "112 B refc=1",
+          "icon": "server",
+          "tone": "purple",
+          "commit_idx": 4,
+          "entries": [
+            {"idx": 1, "term": 0, "cmd": "origin 48B", "state": "committed"},
+            {"idx": 2, "term": 48, "cmd": "u.ref_heap 48B", "state": "committed"},
+            {"idx": 3, "term": 96, "cmd": "ref Eterm 8B", "state": "committed"},
+            {"idx": 4, "term": 104, "cmd": "refc=1 8B", "state": "committed"}
+          ]
+        }
+      ],
+      "callout": "本地 Monitor 遇立即数退出时复用 target 48 B 充当 DOWN 信号，发送零分配；Alias 复用 union u 存放 32 B PID-Ref"
+    }
+  ],
+  "note": "来源：OTP 29.2 erl_monitor_link.h、erl_term.h 与 calc/16.py（64-bit，term 列标注字节偏移）。"
+}

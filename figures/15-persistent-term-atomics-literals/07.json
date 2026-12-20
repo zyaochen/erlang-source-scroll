@@ -1,0 +1,61 @@
+{
+  "type": "matrix_diff",
+  "title": "四类共享原语横向对比：读写拷贝、内存与一致性",
+  "subtitle": "在读写比例、数据结构复杂度、跨核扩展性与生命周期四个维度对齐 BEAM 全局共享设施",
+  "badge": "横向对比",
+  "width": 1240,
+  "name_col_width": 195,
+  "name_col_title": "原语 / 模式",
+  "columns": ["读开销与拷贝", "写开销与争用", "一致性与内存成本", "生命周期与雷区"],
+  "rows": [
+    {
+      "name": "ETS (并发选项)",
+      "subtitle": "read/write_concurrency",
+      "badge": "通用键值表",
+      "tone": "slate",
+      "cells": [
+        "每读深拷贝到进程堆（Refc/字面量除外）",
+        "分段锁或 CA-Tree，高频写可扩展",
+        "单键原子，按实际词数分配 ets_alloc",
+        "绑定属主进程，属主退出即整表销毁"
+      ]
+    },
+    {
+      "name": "persistent_term",
+      "subtitle": "1 GiB 虚拟字面量区",
+      "badge": "极致只读",
+      "tone": "blue",
+      "cells": [
+        "零锁、零屏障、零拷贝 O(1) 直返指针",
+        "串行写锁 + 双轮 TP；非立即数扫全节点",
+        "写后全序可见；总空间受 +MIscs 封顶",
+        "全局永存无属主；忌高频改复杂值"
+      ]
+    },
+    {
+      "name": "atomics",
+      "subtitle": "64-bit 有/无符号",
+      "badge": "强序无锁",
+      "tone": "amber",
+      "cells": [
+        "全屏障读，超 60-bit 需堆上装箱 Bignum",
+        "硬件 LOCK/CAS，多核同槽退化至 10 M/s",
+        "严格顺序一致；16 + 8*cnt 字节极紧凑",
+        "Magic Binary 随引用 GC；忌相邻槽热写"
+      ]
+    },
+    {
+      "name": "counters (分片)",
+      "subtitle": "write_concurrency",
+      "badge": "极致写扩展",
+      "tone": "green",
+      "cells": [
+        "get 扫 N+1 缓存行求和（64 核约 1.30 us）",
+        "add 仅碰本核缓存行，64 核达 2,560 M/s",
+        "弱序读（允许见 B 不见 A）；8 槽占 4,168 B",
+        "Magic Binary 随引用 GC；put/3 成本同 get+写"
+      ]
+    }
+  ],
+  "note": "来源：OTP 29.2 erl_bif_persistent.c / erl_bif_atomics.c / erl_bif_counters.c 与 calc/15.py"
+}

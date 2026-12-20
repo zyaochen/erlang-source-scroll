@@ -1,0 +1,30 @@
+{
+  "type": "state_machine",
+  "title": "自动写并发锁数组在冲突与空闲间倍增和减半",
+  "subtitle": "write_concurrency: auto 用 trylock 统计 lck_stat，异步请求表级写锁重建 locks[] 数组",
+  "badge": "状态机",
+  "width": 1240,
+  "row_height": 188,
+  "states": [
+    {"id": "norm", "label": "NORMAL", "sub": "nlocks 稳定运行（初始 64）", "row": 0, "col": 0, "tone": "blue", "icon": "server"},
+    {"id": "grow_req", "label": "STATUS_GROW", "sub": "lck_stat > 1000 标记扩容", "row": 0, "col": 1, "tone": "amber", "icon": "bolt"},
+    {"id": "adapt_up", "label": "倍增 2*nlocks", "sub": "表写锁下重建至 <= 8192", "row": 0, "col": 2, "tone": "green", "icon": "crown"},
+    {"id": "shrink_req", "label": "STATUS_SHRINK", "sub": "lck_stat < -10,000,000", "row": 1, "col": 1, "tone": "slate", "icon": "zzz"},
+    {"id": "adapt_dn", "label": "减半 nlocks/2", "sub": "表写锁下收缩至 >= 64", "row": 1, "col": 2, "tone": "teal", "icon": "clock"}
+  ],
+  "transitions": [
+    {"from": "norm", "to": "grow_req", "label": "EBUSY +100 破千", "tone": "amber", "curve": -22},
+    {"from": "grow_req", "to": "adapt_up", "label": "未 fix 且 nactive>=2*nlocks", "tone": "green", "curve": -22},
+    {"from": "adapt_up", "to": "norm", "label": "清零 stat 释旧锁", "tone": "blue", "curve": -68},
+    {"from": "norm", "to": "shrink_req", "label": "无冲突 -1 累千万次", "tone": "slate", "curve": 24},
+    {"from": "shrink_req", "to": "adapt_dn", "label": "未 fix 且 nlocks>64", "tone": "teal", "curve": 22},
+    {"from": "adapt_dn", "to": "norm", "label": "迁前 64 槽计数复原", "tone": "blue", "curve": 60}
+  ],
+  "guards_title": "锁数组伸缩不变量（erl_db_hash.c:290-480）",
+  "guards": [
+    "稳态平衡冲突率仅 0.99%（1/101）：64 核并发写下 64 锁桶冲突率 62.92% 迅速触发多轮倍增，至 4096 锁降为 1.53%",
+    "固定表门禁：IS_FIXED(tb) 为真时跳过调整 nlocks，避免 next_slot(ix += nlocks) 遍历漏槽或重访",
+    "读偏向锁内存护栏：新锁数 > 128 时自动退回普通 rwlock，规避 8192 * 64 RG = 32 MiB 锁元数据爆炸"
+  ],
+  "note": "来源：OTP 29.2 erl_db_hash.c:100-103 & 290-480 与 calc/14.py"
+}

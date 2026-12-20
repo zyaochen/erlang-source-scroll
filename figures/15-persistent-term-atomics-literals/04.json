@@ -1,0 +1,31 @@
+{
+  "type": "state_machine",
+  "title": "字面量回收器状态机：迭代扫描与双并发全扫限流",
+  "subtitle": "erts_literal_area_collector 以系统进程常驻，流水线派发 init 探测并将重度全扫压在 MAX_GC_OUTSTND=2",
+  "badge": "状态机",
+  "width": 1200,
+  "row_height": 176,
+  "states": [
+    {"id": "idle", "label": "IDLE / 休眠", "sub": "Area=undefined，空闲 60s 休眠", "row": 0, "col": 0, "tone": "slate", "icon": "zzz"},
+    {"id": "switch", "label": "SWITCH_AREA", "sub": "release_area_switch + TP 屏障", "row": 0, "col": 1, "tone": "blue", "icon": "clock"},
+    {"id": "scan", "label": "SCAN_PROCS", "sub": "processes_iterator 并发 <= 2*N", "row": 0, "col": 2, "tone": "green", "icon": "bolt"},
+    {"id": "gc", "label": "LIMIT_GC (<=2)", "sub": "命中进程排队，至多 2 个并发全扫", "row": 1, "col": 2, "tone": "red", "icon": "server"},
+    {"id": "waitbc", "label": "WAIT_BLOCK_CNT", "sub": "等各核 block_counter 归 1 后释放", "row": 1, "col": 0, "tone": "amber", "icon": "crown"}
+  ],
+  "transitions": [
+    {"from": "idle", "to": "switch", "label": "收到 copy_literals 信号", "tone": "blue", "curve": -22},
+    {"from": "switch", "to": "scan", "label": "有待回收区 -> 建迭代器", "tone": "green", "curve": -22},
+    {"from": "scan", "to": "gc", "label": "回复 check_gc / need_gc", "tone": "red", "curve": 24},
+    {"from": "gc", "to": "scan", "label": "完成回复 ok，续派 NeedGC", "tone": "teal", "curve": -24},
+    {"from": "scan", "to": "switch", "label": "Ongoing=0 切下一区域", "tone": "blue", "curve": 36},
+    {"from": "switch", "to": "waitbc", "label": "旧区全部扫描完毕", "tone": "amber", "curve": -20},
+    {"from": "waitbc", "to": "idle", "label": "释放 literal_area 且无新区", "tone": "slate", "curve": -20}
+  ],
+  "guards_title": "回收器关键不变量（erts_literal_area_collector.erl & beam_bif_load.c）",
+  "guards": [
+    "全节点串行逐区推进：同一时刻仅处理 1 个 ErtsLiteralArea，连续改写 N 个不同键会串行排队执行 N 轮全节点扫描",
+    "双层流控：init 探测受 +zosrl（默认 2 * schedulers）限并发；真正执行 Fullsweep + temp_lit 拷贝受 MAX_GC_OUTSTND = 2 强限流",
+    "不可恢复系统进程：若匹配到未处理协议消息则直接 exit 令整个 BEAM 节点终止，且任何持有该区指针的进程若触发 max_heap_size 将被强杀"
+  ],
+  "note": "来源：OTP 29.2 erts_literal_area_collector.erl:32-160、beam_bif_load.c:1794-1955 与 erl_init.c:1354"
+}

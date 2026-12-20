@@ -1,0 +1,71 @@
+{
+  "type": "log_tape",
+  "title": "线性动态哈希分段布局与动态锁桶位掩码映射",
+  "subtitle": "首段 256 槽、扩展段每段 2048 槽；hash_to_ix 凭 szm 与 nactive 实现零停顿单桶分裂",
+  "badge": "哈希剖面",
+  "width": 1220,
+  "panels": [
+    {
+      "label": "(a) 二级分段桶数组（segtab）：首段小、扩展段大，按位掩码 szm 渐进扩缩",
+      "replicas": [
+        {
+          "label": "seg[0] 首段",
+          "role": "FIRST_SEGSZ = 256",
+          "icon": "server",
+          "tone": "blue",
+          "commit_idx": 4,
+          "entries": [
+            {"idx": 0, "term": 0, "cmd": "slot 0 -> chain", "state": "committed"},
+            {"idx": 1, "term": 0, "cmd": "slot 1 -> chain", "state": "committed"},
+            {"idx": 2, "term": 0, "cmd": "... 共 256 槽", "state": "committed"},
+            {"idx": 3, "term": 0, "cmd": "slot 255 (2 KiB)", "state": "committed"}
+          ]
+        },
+        {
+          "label": "seg[1..K] 扩展段",
+          "role": "EXT_SEGSZ = 2048",
+          "icon": "bolt",
+          "tone": "green",
+          "commit_idx": 3,
+          "entries": [
+            {"idx": 1, "term": 1, "cmd": "slot 256..nactive-1", "state": "committed"},
+            {"idx": 2, "term": 1, "cmd": "nactive 正在分裂", "state": "conflict"},
+            {"idx": 3, "term": 1, "cmd": "未激活槽位预留", "state": "pending"}
+          ]
+        }
+      ],
+      "callout": "grow() 仅锁单对桶 (from_ix, to_ix)，因 nlocks 整除 (szm+1) 二者必落同一把锁；每次调用最多分裂 5 桶"
+    },
+    {
+      "label": "(b) 双层锁与 safe_fixtable 伪删除：外层 rwlock 取读锁，内层按 hval & (nlocks-1) 定位",
+      "replicas": [
+        {
+          "label": "locks[0..nlocks-1]",
+          "role": "auto: 64 -> 8192",
+          "icon": "crown",
+          "tone": "teal",
+          "commit_idx": 3,
+          "entries": [
+            {"idx": 0, "term": 2, "cmd": "Slot 0: lck+nitems", "state": "committed"},
+            {"idx": 1, "term": 2, "cmd": "Slot 1..63 含抽样计数", "state": "committed"},
+            {"idx": 2, "term": 2, "cmd": "Slot 64..nlocks-1", "state": "committed"}
+          ]
+        },
+        {
+          "label": "fixdel 伪删除链",
+          "role": "NFIXED > 0 激活",
+          "icon": "clock",
+          "tone": "amber",
+          "commit_idx": 2,
+          "entries": [
+            {"idx": 1, "term": 3, "cmd": "置 pseudo_deleted=1", "state": "conflict"},
+            {"idx": 2, "term": 3, "cmd": "CAS 入 fixdel 链", "state": "pending"},
+            {"idx": 3, "term": 3, "cmd": "unfix 时批量回收", "state": "committed"}
+          ]
+        }
+      ],
+      "callout": "每把锁槽按 64 B 缓存行对齐消除伪共享；仅前 64 槽维护 nitems 抽样，表槽数达 6,400（Cochran 下限）才允许缩容"
+    }
+  ],
+  "note": "来源：OTP 29.2 erl_db_hash.h:41-90、erl_db_hash.c:98-218 & 3367-3839 与 calc/14.py"
+}

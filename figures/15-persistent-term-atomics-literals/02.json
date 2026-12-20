@@ -1,0 +1,83 @@
+{
+  "type": "log_tape",
+  "title": "字面量超级载体与哈希表：指针范围判定零拷贝读",
+  "subtitle": "64-bit 系统默认映射 1 GiB 虚拟区间（+MIscs），GC 与消息拷贝凭两次指针比较直接跳过深拷贝",
+  "badge": "内存剖面",
+  "width": 1200,
+  "panels": [
+    {
+      "label": "(a) literal_alloc 1 GiB 虚拟地址空间（erts_literals_start .. +1024 MiB）承载三类字面量池",
+      "replicas": [
+        {
+          "label": "全局常量区",
+          "role": "erl_global_literals.c",
+          "icon": "crown",
+          "tone": "teal",
+          "commit_idx": 2,
+          "entries": [
+            {"idx": 1, "term": 0, "cmd": "64 KiB 初始块", "state": "committed"},
+            {"idx": 2, "term": 0, "cmd": "空元组/OS常量", "state": "committed"},
+            {"idx": 3, "term": 0, "cmd": "永不释放", "state": "committed"}
+          ]
+        },
+        {
+          "label": "模块常量池",
+          "role": "BEAM LitT Chunk",
+          "icon": "server",
+          "tone": "blue",
+          "commit_idx": 2,
+          "entries": [
+            {"idx": 1, "term": 1, "cmd": "ErtsLiteralArea", "state": "committed"},
+            {"idx": 2, "term": 1, "cmd": "off_heap + end", "state": "committed"},
+            {"idx": 3, "term": 1, "cmd": "随 Purge 回收", "state": "pending"}
+          ]
+        },
+        {
+          "label": "persistent_term",
+          "role": "单条目独立区域",
+          "icon": "bolt",
+          "tone": "green",
+          "commit_idx": 2,
+          "entries": [
+            {"idx": 1, "term": 2, "cmd": "16B头 + {K,V}", "state": "committed"},
+            {"idx": 2, "term": 2, "cmd": "shcopy 保共享", "state": "committed"},
+            {"idx": 3, "term": 2, "cmd": "替换入回收队列", "state": "conflict"}
+          ]
+        }
+      ],
+      "callout": "erts_is_literal 64-bit 走 ErtsInArea(ptr, start, 1 GiB) 两次比较；Windows/DEBUG 走 TAG_LITERAL_PTR=0x4 位标记"
+    },
+    {
+      "label": "(b) the_hash_table 开放寻址线性探测（负载 <= 50%，INITIAL_SIZE=8）：get/1 零锁零屏障直返 V 指针",
+      "replicas": [
+        {
+          "label": "HashTable 桶数组",
+          "role": "erts_atomic_t term[]",
+          "icon": "server",
+          "tone": "blue",
+          "commit_idx": 3,
+          "entries": [
+            {"idx": 0, "term": 0, "cmd": "NIL 空桶", "state": "pending"},
+            {"idx": 1, "term": 1, "cmd": "->{cfg, Map}", "state": "committed"},
+            {"idx": 2, "term": 1, "cmd": "->{log, info}", "state": "committed"},
+            {"idx": 3, "term": 0, "cmd": "NIL (可原地删)", "state": "committed"}
+          ]
+        },
+        {
+          "label": "进程堆 (调用者)",
+          "role": "get/1 拷贝 0 词",
+          "icon": "bolt",
+          "tone": "green",
+          "commit_idx": 2,
+          "entries": [
+            {"idx": 1, "term": 2, "cmd": "直持 V 指针", "state": "committed"},
+            {"idx": 2, "term": 2, "cmd": "GC 自动跳过", "state": "committed"},
+            {"idx": 3, "term": 2, "cmd": "64KiB省6250MiB/s", "state": "committed"}
+          ]
+        }
+      ],
+      "callout": "10 万次/秒读取 64 KiB 配置：persistent_term 堆分配 0 B/s，ETS 深拷贝高达 6,250.0 MiB/s（约 100,000 次/秒 Minor GC）"
+    }
+  ],
+  "note": "来源：OTP 29.2 erl_bif_persistent.c / erl_global_literals.c / erl_alloc.h / GarbageCollection.md 与 calc/15.py"
+}

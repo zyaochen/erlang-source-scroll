@@ -1,0 +1,26 @@
+{
+  "type": "state_machine",
+  "title": "新链接协议状态机：用唯一撤链号消除并发半边链接",
+  "subtitle": "基于 OTP 29.2 官方 NewLinking.tla 模型，每进程围绕 type 与 wait_unlink_ack 推进三态",
+  "badge": "TLA+ 状态机",
+  "width": 1140,
+  "row_height": 176,
+  "states": [
+    {"id": "unlinked", "label": "Unlinked", "sub": "type=unlinked, wait=-1（节点已清除）", "row": 0, "col": 0, "tone": "slate", "icon": "server"},
+    {"id": "linked", "label": "Linked", "sub": "type=linked, wait=-1（正常传播 EXIT）", "row": 0, "col": 1, "tone": "green", "icon": "crown"},
+    {"id": "unlinking", "label": "Unlinking", "sub": "type=unlinked, wait=Id（屏蔽旧 LINK/EXIT）", "row": 1, "col": 1, "tone": "amber", "icon": "clock"}
+  ],
+  "transitions": [
+    {"from": "unlinked", "to": "linked", "label": "调 link/1 发 LINK 或收 LINK", "tone": "green", "curve": -22},
+    {"from": "linked", "to": "unlinking", "label": "调 unlink/1 发 UNLINK(Id)", "tone": "amber", "curve": 84},
+    {"from": "linked", "to": "unlinked", "label": "收对端 UNLINK 并回 ACK / 收 EXIT", "tone": "blue", "curve": 24},
+    {"from": "unlinking", "to": "unlinked", "label": "收匹配 UNLINK_ACK(Id)", "tone": "blue", "curve": 26},
+    {"from": "unlinking", "to": "linked", "label": "重调 link/1 清 wait=-1 发 LINK", "tone": "green", "style": "dashed", "curve": -84}
+  ],
+  "guards_title": "NewLinking.tla 不变量与屏蔽规则（OTP 23.3+，OTP 26 强制）",
+  "guards": [
+    "Unlinking 态护栏：收到迟到 LINK 时仍维持 unlinked，收到旧 EXIT_LINKED 时静默丢弃（unlinking != 0）",
+    "收敛不变量 ValidState：当在途信号集合 msgs 为空时，两端 procState[a].type 必严格等于 procState[b].type"
+  ],
+  "note": "来源：OTP 29.2 erts/emulator/internal_doc/NewLinking.tla 与 erl_proc_sig_queue.c:6635-6776。"
+}

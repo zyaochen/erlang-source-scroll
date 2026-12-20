@@ -1,0 +1,32 @@
+{
+  "type": "spacetime",
+  "title": "并发建链撤链时序：按序确认收敛两端视图至一致",
+  "subtitle": "A 发起撤链的同时 B 发起建链或撤链，靠点对点信号保序与唯一撤链号防止半边残留",
+  "badge": "协议时序",
+  "width": 1140,
+  "lane_height": 106,
+  "nodes": [
+    {"id": "a", "label": "Process A", "role": "发起 unlink(B)", "tone": "blue", "icon": "server"},
+    {"id": "qa", "label": "A->B 通道", "role": "严格 FIFO 保序", "tone": "slate", "icon": "clock"},
+    {"id": "qb", "label": "B->A 通道", "role": "严格 FIFO 保序", "tone": "slate", "icon": "clock"},
+    {"id": "b", "label": "Process B", "role": "并发 link(A)/退出", "tone": "green", "icon": "server"}
+  ],
+  "events": [
+    {"node": "a", "t": 1.0, "kind": "dot", "label": "设 unlinking=42", "tone": "amber"},
+    {"node": "a", "t": 4.4, "kind": "dot", "label": "忽略旧 LINK/EXIT", "tone": "amber"},
+    {"node": "b", "t": 5.8, "kind": "dot", "label": "删 A 树节点", "tone": "blue"},
+    {"node": "a", "t": 9.2, "kind": "dot", "label": "匹配 Id=42 删节点", "tone": "green"}
+  ],
+  "messages": [
+    {"from": "a", "to": "qa", "t1": 1.2, "t2": 2.4, "label": "UNLINK(id=42)", "mono": true, "tone": "amber"},
+    {"from": "b", "to": "qb", "t1": 1.6, "t2": 3.0, "label": "并发 LINK / 旧 EXIT", "mono": true, "tone": "red"},
+    {"from": "qb", "to": "a", "t1": 3.2, "t2": 4.3, "label": "到达 A（被 wait=42 拦截）", "tone": "red", "dashed": true},
+    {"from": "qa", "to": "b", "t1": 4.5, "t2": 5.6, "label": "UNLINK(id=42) 到达 B", "mono": true, "tone": "blue"},
+    {"from": "b", "to": "qb", "t1": 6.1, "t2": 7.3, "label": "UNLINK_ACK(id=42)", "mono": true, "tone": "green"},
+    {"from": "qb", "to": "a", "t1": 7.5, "t2": 9.0, "label": "ACK 到达 A，收敛双无链", "tone": "green"}
+  ],
+  "callouts": [
+    {"node": "a", "t": 6.8, "text": "若 A 在等 ACK 前重调 link(B)，会清 unlinking=0 发新 LINK，滞后到达的 ACK(42) 因编号不匹配自动失效。", "side": "bottom", "tone": "blue"}
+  ],
+  "note": "来源：OTP 29.2 bif.c:1237-1248、erl_proc_sig_queue.c:6635-6776 与 NewLinking.tla。"
+}

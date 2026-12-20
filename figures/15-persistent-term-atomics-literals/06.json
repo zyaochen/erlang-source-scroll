@@ -1,0 +1,83 @@
+{
+  "type": "log_tape",
+  "title": "原子数组与分片计数器：紧凑八字节与缓存行矩阵",
+  "subtitle": "AtomicsRef 相邻槽共享同一 64 B 缓存行引发伪共享；CountersRef 按每调度器独占缓存行换取线性写扩展",
+  "badge": "布局剖面",
+  "width": 1200,
+  "panels": [
+    {
+      "label": "(a) AtomicsRef（erl_bif_atomics.c）：16 B 头部 + 紧凑 8 B/槽，相邻 8 个原子同落 1 条 64 B 缓存行",
+      "replicas": [
+        {
+          "label": "Magic Binary",
+          "role": "ERTS_ALC_T_ATOMICS",
+          "icon": "bolt",
+          "tone": "amber",
+          "commit_idx": 1,
+          "entries": [
+            {"idx": 0, "term": 0, "cmd": "hdr 16B (sgn/len)", "state": "committed"},
+            {"idx": 1, "term": 1, "cmd": "v[0] 8B (_mb)", "state": "conflict"},
+            {"idx": 2, "term": 1, "cmd": "v[1] 8B (_mb)", "state": "conflict"},
+            {"idx": 3, "term": 1, "cmd": "v[2..7] 同64B行", "state": "conflict"}
+          ]
+        },
+        {
+          "label": "多核写争用",
+          "role": "64 核 MESI 乒乓",
+          "icon": "crash",
+          "tone": "red",
+          "commit_idx": 1,
+          "entries": [
+            {"idx": 1, "term": 2, "cmd": "cnt=8 仅占 80 B", "state": "committed"},
+            {"idx": 2, "term": 2, "cmd": "全屏障 LOCK XADD", "state": "conflict"},
+            {"idx": 3, "term": 2, "cmd": "64核仅 10.0 M/s", "state": "conflict"}
+          ]
+        }
+      ],
+      "callout": "强顺序一致性（erts_atomic64_*_mb）与 CAS 独占优势；高频写入相邻槽位易触发跨核伪共享，需按 8 槽步长隔离或改用 counters"
+    },
+    {
+      "label": "(b) CountersRef [write_concurrency]（erl_bif_counters.c）：每 8 个计数器配 (N+1) 条 64 B 独立缓存行",
+      "replicas": [
+        {
+          "label": "行 0 (Base 槽)",
+          "role": "sched_ix = 0",
+          "icon": "crown",
+          "tone": "blue",
+          "commit_idx": 3,
+          "entries": [
+            {"idx": 0, "term": 0, "cmd": "c1 基准 (put写)", "state": "committed"},
+            {"idx": 1, "term": 0, "cmd": "c2 基准", "state": "committed"},
+            {"idx": 2, "term": 0, "cmd": "c3..c8 满64B行", "state": "committed"}
+          ]
+        },
+        {
+          "label": "行 1 (Sched 1)",
+          "role": "sched_ix = 1",
+          "icon": "server",
+          "tone": "green",
+          "commit_idx": 3,
+          "entries": [
+            {"idx": 0, "term": 1, "cmd": "c1 本地 add_nob", "state": "committed"},
+            {"idx": 1, "term": 1, "cmd": "c2 本地 add_nob", "state": "committed"},
+            {"idx": 2, "term": 1, "cmd": "无跨核行失效", "state": "committed"}
+          ]
+        },
+        {
+          "label": "行 N (Sched N)",
+          "role": "sched_ix = N",
+          "icon": "server",
+          "tone": "teal",
+          "commit_idx": 3,
+          "entries": [
+            {"idx": 0, "term": 2, "cmd": "c1 本地 add_nob", "state": "committed"},
+            {"idx": 1, "term": 2, "cmd": "get/2 跨 N+1 行求和", "state": "pending"},
+            {"idx": 2, "term": 2, "cmd": "64核 2560 M/s", "state": "committed"}
+          ]
+        }
+      ],
+      "callout": "64 核下 1 到 8 个计数器均占 8 + 65*64 = 4,168 B（打包进同组缓存行）；add 零屏障本地读写，get 读 65 行约 1.30 us"
+    }
+  ],
+  "note": "来源：OTP 29.2 erl_bif_atomics.c:42-89、erl_bif_counters.c:50-236 与 calc/15.py"
+}

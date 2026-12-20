@@ -1,0 +1,30 @@
+{
+  "type": "spacetime",
+  "title": "去中心化计数快照：原子换表并等待线程进度汇总",
+  "subtitle": "日常写入零争用递增本地缓存行；ets:info(T, size|memory) 通过 CAS 换数组与 BIF_TRAP 异步求精确值",
+  "badge": "计数快照",
+  "width": 1200,
+  "lane_height": 96,
+  "nodes": [
+    {"id": "caller", "label": "ets:info 进程", "role": "读取 size / memory", "tone": "blue", "icon": "clock"},
+    {"id": "flx", "label": "ErtsFlxCtr", "role": "counters_ptr 双数组", "tone": "green", "icon": "server"},
+    {"id": "sched", "label": "并发写调度器", "role": "写本组 slot [1..G]", "tone": "amber", "icon": "bolt"},
+    {"id": "aux", "label": "ThrPrgr 回调", "role": "thr_prg_wake_up_and_count", "tone": "teal", "icon": "crown"}
+  ],
+  "events": [
+    {"node": "caller", "t": 3.4, "t2": 6.6, "kind": "gc_pause", "label": "erts_suspend + BIF_TRAP 等待", "pos": "above", "tone": "amber"},
+    {"node": "aux", "t": 6.8, "kind": "commit", "label": "旧数组零并发写入，安全求和", "pos": "above", "tone": "green"}
+  ],
+  "messages": [
+    {"from": "sched", "to": "flx", "t1": 0.6, "t2": 1.6, "label": "erts_flxctr_inc(slot_no) 写旧数组", "mono": true, "tone": "amber"},
+    {"from": "caller", "to": "flx", "t1": 1.8, "t2": 2.8, "label": "CAS(counters_ptr, old -> new_array)", "mono": true, "tone": "blue"},
+    {"from": "caller", "to": "aux", "t1": 2.9, "t2": 3.5, "label": "schedule_thr_prgr_later_op + 挂起", "mono": true, "tone": "teal"},
+    {"from": "sched", "to": "flx", "t1": 4.0, "t2": 5.2, "label": "后续增删全部落入 new_array[1..G]", "tone": "green", "dashed": true},
+    {"from": "aux", "to": "flx", "t1": 6.9, "t2": 7.9, "label": "累加 old[0..G] 写回 new[0] 并释放 old", "mono": true, "tone": "teal"},
+    {"from": "aux", "to": "caller", "t1": 8.1, "t2": 9.3, "label": "erts_resume 唤醒 BIF 返回精确快照", "tone": "blue"}
+  ],
+  "callouts": [
+    {"node": "aux", "t": 8.3, "text": "64 核默认 +dcg=64 每表占 4,240 B；高频轮询 ets:info(T, size) 会引发频繁换数组与挂起等待。", "side": "bottom", "tone": "red"}
+  ],
+  "note": "来源：OTP 29.2 erl_flxctr.h / erl_flxctr.c:75-118 & 267-335、erl_db.c:4557-4572 与 calc/14.py"
+}

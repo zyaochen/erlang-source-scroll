@@ -1,0 +1,32 @@
+{
+  "type": "spacetime",
+  "title": "CA-Tree 冲突分裂与延迟回收的并发锁协调时序",
+  "subtitle": "读/写先无锁下行路由层再校验 BaseNode.is_valid；高冲突原地切树，旧节点交 Thread Progress 延迟释放",
+  "badge": "树锁时序",
+  "width": 1200,
+  "lane_height": 96,
+  "nodes": [
+    {"id": "w1", "label": "写进程 W1", "role": "持 BaseNode 写锁", "tone": "blue", "icon": "bolt"},
+    {"id": "w2", "label": "并发进程 W2", "role": "争用并重走路由", "tone": "amber", "icon": "server"},
+    {"id": "route", "label": "Route / Base", "role": "路由树与基准锁", "tone": "green", "icon": "crown"},
+    {"id": "tp", "label": "Thread Progress", "role": "延迟回收旧节点", "tone": "teal", "icon": "clock"}
+  ],
+  "events": [
+    {"node": "w1", "t": 2.4, "kind": "dot", "label": "stat > 1000 & h < 16", "tone": "red"},
+    {"node": "route", "t": 4.5, "kind": "commit", "label": "SET_*_RELB 原子挂新路由", "pos": "above", "tone": "green"},
+    {"node": "w2", "t": 6.4, "kind": "dot", "label": "is_valid=false 重试", "tone": "amber"}
+  ],
+  "messages": [
+    {"from": "w1", "to": "route", "t1": 0.6, "t2": 1.6, "label": "无锁下行 + wlock_base_node()", "mono": true, "tone": "blue"},
+    {"from": "w2", "to": "route", "t1": 1.3, "t2": 2.2, "label": "tryrwlock EBUSY -> stat += 250", "mono": true, "tone": "amber"},
+    {"from": "w1", "to": "route", "t1": 2.9, "t2": 4.2, "label": "split_tree() 造左右 Base + Route", "mono": true, "tone": "green"},
+    {"from": "w1", "to": "route", "t1": 4.8, "t2": 5.5, "label": "旧 Base is_valid=false 并解锁", "tone": "red"},
+    {"from": "w1", "to": "tp", "t1": 5.6, "t2": 6.6, "label": "erts_schedule_db_free(old_base)", "mono": true, "tone": "teal"},
+    {"from": "w2", "to": "route", "t1": 6.9, "t2": 8.4, "label": "解锁旧节点，从 root 命中新左/右子锁", "tone": "blue", "dashed": true},
+    {"from": "tp", "to": "route", "t1": 8.6, "t2": 9.5, "label": "全托管线程过纪元后 free(old_base)", "tone": "teal", "dashed": true}
+  ],
+  "callouts": [
+    {"node": "tp", "t": 7.4, "text": "路由高度封顶 16 层（最多 65,536 个 BaseNode）；合并反向用 -1 写衰减与 1/512 概率 -500 重力触发 join_trees。", "side": "bottom", "tone": "green"}
+  ],
+  "note": "来源：OTP 29.2 erl_db_catree.c:253-262 & 739-839 & 1214-1407 与 calc/14.py"
+}

@@ -1,0 +1,34 @@
+{
+  "type": "spacetime",
+  "title": "非立即数替换时序：十万进程扫描与双并发全扫排队",
+  "subtitle": "一次 128 KiB 复杂值替换先触发全部进程邮箱与堆栈扫描，命中进程再受 MAX_GC_OUTSTND=2 串行拷贝",
+  "badge": "风暴时序",
+  "width": 1240,
+  "lane_height": 100,
+  "nodes": [
+    {"id": "lac", "label": "回收器单进程", "role": "OSRL=2*N / GC<=2", "tone": "blue", "icon": "crown"},
+    {"id": "sig", "label": "目标进程信号队列", "role": "handle_cla() 扫描", "tone": "amber", "icon": "clock"},
+    {"id": "miss", "label": "未持有进程 (90%)", "role": "仅扫堆栈返 ok", "tone": "green", "icon": "server"},
+    {"id": "hit", "label": "持有进程 (10%)", "role": "Fullsweep + 拷贝", "tone": "red", "icon": "crash"},
+    {"id": "dirty", "label": "Dirty CPU 核", "role": "F_DIRTY_CLA 卸载", "tone": "purple", "icon": "bolt"}
+  ],
+  "events": [
+    {"node": "sig", "t": 2.0, "kind": "dot", "label": "扫邮箱并重拷命中消息", "tone": "amber"},
+    {"node": "miss", "t": 3.8, "kind": "commit", "label": "512 词/归约扫堆无命中", "pos": "above", "tone": "green"},
+    {"node": "hit", "t": 7.0, "kind": "dot", "label": "建 temp_lit + 扩老年代", "tone": "red"},
+    {"node": "lac", "t": 9.3, "kind": "commit", "label": "全进程完结才释原区", "pos": "above", "tone": "blue"}
+  ],
+  "messages": [
+    {"from": "lac", "to": "sig", "t1": 0.6, "t2": 1.8, "label": "send_copy_request(Pid, Area, init)", "mono": true, "tone": "blue"},
+    {"from": "sig", "to": "miss", "t1": 2.2, "t2": 3.4, "label": "check_copy_literals_gc_need (4 reds)", "tone": "green"},
+    {"from": "miss", "to": "lac", "t1": 4.0, "t2": 4.8, "label": "回复 ok，补发下一 Pid", "tone": "green", "dashed": true},
+    {"from": "sig", "to": "lac", "t1": 2.4, "t2": 3.6, "label": "命中或超片 -> 回复 need_gc / check_gc", "tone": "red"},
+    {"from": "lac", "to": "hit", "t1": 5.4, "t2": 6.6, "label": "放行 2 个槽: send_copy_request(need_gc)", "mono": true, "tone": "red"},
+    {"from": "hit", "to": "dirty", "t1": 7.2, "t2": 8.2, "label": "超大堆设 F_DIRTY_CLA 切 Dirty CPU", "tone": "purple", "dashed": true},
+    {"from": "hit", "to": "lac", "t1": 8.0, "t2": 9.0, "label": "Fullsweep 完毕回复 ok，放行 NeedGC", "tone": "red"}
+  ],
+  "callouts": [
+    {"node": "hit", "t": 7.2, "text": "10 万进程 (10% 命中 128 KiB)：扫描 204.8M 词 (0.50s) + 1 万进程双并发拷贝 (2.50s) = 3.00s，私堆增加 1.22 GiB。", "side": "bottom", "tone": "red"}
+  ],
+  "note": "来源：OTP 29.2 erl_proc_sig_queue.c:8128、beam_bif_load.c:1006、erl_gc.c:1144 与 calc/15.py"
+}

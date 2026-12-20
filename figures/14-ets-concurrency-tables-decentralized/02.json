@@ -1,0 +1,71 @@
+{
+  "type": "log_tape",
+  "title": "DbTerm 布局：普通项深拷贝而大二进制仅增引用",
+  "subtitle": "ETS 节点驻留独立 ets_alloc 内存块；读取时 copy_shallow 仅对 Refc Binary 递增原子计数",
+  "badge": "内存剖面",
+  "width": 1200,
+  "panels": [
+    {
+      "label": "(a) 普通嵌套记录 {Key, 800w Map/Tuple}：HashDbTerm 节点头 4 词 + 800 词深拷贝",
+      "replicas": [
+        {
+          "label": "HashDbTerm (ets_alloc)",
+          "role": "4w 节点头 + tpl[]",
+          "icon": "server",
+          "tone": "amber",
+          "commit_idx": 4,
+          "entries": [
+            {"idx": 1, "term": 0, "cmd": "next / hval (2w)", "state": "committed"},
+            {"idx": 2, "term": 0, "cmd": "first_oh / sz (2w)", "state": "committed"},
+            {"idx": 3, "term": 1, "cmd": "tpl[0..N] 顶层元组", "state": "committed"},
+            {"idx": 4, "term": 1, "cmd": "800w 扁平子项区", "state": "conflict"}
+          ]
+        },
+        {
+          "label": "调用者进程堆",
+          "role": "每次 lookup 全量复制",
+          "icon": "bolt",
+          "tone": "red",
+          "commit_idx": 2,
+          "entries": [
+            {"idx": 1, "term": 1, "cmd": "HAlloc(p, 800w)", "state": "conflict"},
+            {"idx": 2, "term": 1, "cmd": "copy_shallow 6400 B", "state": "conflict"},
+            {"idx": 3, "term": 1, "cmd": "模块字面量同样复制", "state": "pending"}
+          ]
+        }
+      ],
+      "callout": "size_object(Term) 传入 litopt=NULL：仅立即数与全局空元组 {} 免拷贝，模块字面量仍深拷贝以防模块 Purge 悬空"
+    },
+    {
+      "label": "(b) 大二进制载荷 {Key, 64 KiB Refc Binary}：节点与读路径恒定复制 11 词（88 B）",
+      "replicas": [
+        {
+          "label": "HashDbTerm (ets_alloc)",
+          "role": "4w 头 + 11w = 120 B",
+          "icon": "server",
+          "tone": "blue",
+          "commit_idx": 4,
+          "entries": [
+            {"idx": 1, "term": 0, "cmd": "Hash+DbTerm 头 (4w)", "state": "committed"},
+            {"idx": 2, "term": 1, "cmd": "Tuple+Key (3w)", "state": "committed"},
+            {"idx": 3, "term": 1, "cmd": "ErlSubBits (5w)", "state": "committed"},
+            {"idx": 4, "term": 1, "cmd": "BinRef (3w) -> MSO", "state": "committed"}
+          ]
+        },
+        {
+          "label": "binary_alloc 共享区",
+          "role": "载荷零拷贝共享",
+          "icon": "crown",
+          "tone": "green",
+          "commit_idx": 2,
+          "entries": [
+            {"idx": 1, "term": 2, "cmd": "refc++ (原子递增)", "state": "committed"},
+            {"idx": 2, "term": 2, "cmd": "65,536 B 原地不动", "state": "committed"}
+          ]
+        }
+      ],
+      "callout": "64 KiB 载荷写入/读取仅复制 88 B（拷贝压缩 744.7x）；但进程堆若长期持有 BinRef 需防 Refc Binary 滞留"
+    }
+  ],
+  "note": "来源：OTP 29.2 erl_db_util.h:68、erl_db_util.c:3559、erl_bits.h:60-147、copy.c:1936 与 calc/14.py"
+}

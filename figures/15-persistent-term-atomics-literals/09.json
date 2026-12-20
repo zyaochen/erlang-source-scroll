@@ -1,0 +1,39 @@
+{
+  "type": "quorum_ring",
+  "mode": "quorum",
+  "title": "字面量更新爆炸半径：五十万连接全扫与计数解耦",
+  "subtitle": "64 核节点每 10 s 改写 128 KiB 路由表耗尽 87.5% 周期；拆入 ETS 与分片计数器后切断全局扫描",
+  "badge": "故障拓扑",
+  "width": 1200,
+  "body_height": 470,
+  "nodes": [
+    {"id": "cfg", "label": "路由刷新进程", "tag": "每 10s put 128KiB", "angle": -90, "tone": "red", "icon": "bolt"},
+    {"id": "lac", "label": "字面量回收器", "tag": "单进程 8.75s/轮", "angle": -18, "tone": "red", "icon": "crash"},
+    {"id": "conn_miss", "label": "47.5 万连接", "tag": "全量扫描 7.63 GiB", "angle": 54, "tone": "amber", "icon": "server"},
+    {"id": "conn_hit", "label": "2.5 万缓存连接", "tag": "私堆净增 3.05 GiB", "angle": 126, "tone": "red", "icon": "server"},
+    {"id": "fix", "label": "解耦目标态", "tag": "ETS + 4,168B 计数器", "angle": 198, "tone": "green", "icon": "crown"}
+  ],
+  "groups": [
+    {"label": "全局字面量 GC 爆炸半径 (87.5% 占空比)", "members": ["cfg", "lac", "conn_miss", "conn_hit"], "tone": "red"},
+    {"label": "无全局 GC 稳态解耦", "members": ["fix"], "tone": "green"}
+  ],
+  "edges": [
+    {"from": "cfg", "to": "lac", "label": "非立即数替换入队 (拆4键需35s)", "tone": "red", "curve": 18},
+    {"from": "lac", "to": "conn_miss", "label": "50万进程扫 200万归约 (2.50s)", "tone": "amber", "curve": 16},
+    {"from": "lac", "to": "conn_hit", "label": "MAX_GC_OUTSTND=2 拷贝 (6.25s)", "tone": "red", "curve": -16},
+    {"from": "cfg", "to": "fix", "label": "改迁 ETS + 计数器引用存 PT", "tone": "green", "dashed": true, "curve": -22}
+  ],
+  "side_notes": [
+    {
+      "title": "无界积压拐点",
+      "text": "若将 128 KiB 拆为 4 个独立键每 10 s 逐一更新，单轮需 35.0 s 远超 10 s 周期，回收队列每分钟净增 17.14 个滞留字面量区直至触顶 OOM。",
+      "tone": "red"
+    },
+    {
+      "title": "混合架构黄金组合",
+      "text": "persistent_term 仅存永不变更的计数器引用与 ETS 表号，4 个高频指标合并进单组 counters(8, [write_concurrency])（4,168 B），承载 800 万次/秒写入零全局 GC。",
+      "tone": "green"
+    }
+  ],
+  "note": "来源：第 5.4 节示意算例，基于 OTP 29.2 机制与 calc/15.py 复算"
+}

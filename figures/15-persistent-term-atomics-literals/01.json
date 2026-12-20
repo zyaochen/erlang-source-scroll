@@ -1,0 +1,62 @@
+{
+  "type": "evolution_chain",
+  "title": "BEAM 共享原语演进：从动态模块到无锁分片",
+  "subtitle": "消除读取深拷贝与跨核锁争用，推动共享状态分化出三条专用路径（OTP R13–29.2）",
+  "badge": "演进链",
+  "width": 1240,
+  "cols": 4,
+  "steps": [
+    {
+      "era": "OTP 21.2 前",
+      "title": "ETS 与动态编译模块",
+      "problem": "热配置读 ETS 触发高频深拷贝；动态编译模块（如 fastglobal）每次写入都要重编与 Purge",
+      "breakthrough": "借模块常量池绕开进程堆拷贝，实现全局大表零拷贝只读",
+      "new_pain": "双版本代码槽易触发 code:purge 杀进程，且缺少轻量无锁计数器",
+      "tone": "slate"
+    },
+    {
+      "era": "OTP 21.2–21.3",
+      "title": "原生三件套落地",
+      "problem": "只读热配置、强序原子状态与高频统计计数混用 ETS 或动态模块代价过高",
+      "breakthrough": "引入 persistent_term（含 get/2）、64-bit atomics 与缓存行分片 counters",
+      "new_pain": "初版 persistent_term 每次更新均整表拷贝，大表写与删除成本仍高",
+      "tone": "amber"
+    },
+    {
+      "era": "OTP 22–26",
+      "title": "原地快写与引用修复",
+      "problem": "小改动整表复制开销大；共享拷贝与压缩 ETS 曾出现魔术引用早释缺陷",
+      "breakthrough": "fast_update_index 原地原子更新，修复 #5271/#7444 魔术引用计数",
+      "new_pain": "erts_literal_area_collector 仍靠 processes/0 一次分配百万 PID 列表",
+      "tone": "blue"
+    },
+    {
+      "era": "OTP 28–29.2",
+      "title": "迭代扫描与防误写",
+      "problem": "海量进程节点触发全局扫描时易现瞬时内存尖峰，重复 put 误引爆全局 GC",
+      "breakthrough": "改用 processes_iterator/0（#9182），OTP 28.4 新增 put_new/2 与 29.2 柔性字面量区",
+      "new_pain": "非立即数替换仍触发全节点进程扫描，须严守只读与批量更新边界",
+      "tone": "green"
+    }
+  ],
+  "branches": [
+    {
+      "title": "大对象只读热配置路线",
+      "detail": "persistent_term 零拷贝读 + put_new/2 防覆写，更新合并单键且避开业务高峰",
+      "tone": "teal"
+    },
+    {
+      "title": "高频可变计数路线",
+      "detail": "counters [write_concurrency] 按核分片消除伪共享，配合 atomics 承接 CAS 强序状态",
+      "tone": "purple"
+    }
+  ],
+  "sticky_notes": [
+    {
+      "title": "核心取舍",
+      "text": "persistent_term 把每次读成本压到零拷贝零锁，代价转移到非立即数写时的全节点字面量扫描与双并发 Fullsweep GC。",
+      "tone": "amber"
+    }
+  ],
+  "note": "来源：OTP 29.2 erl_bif_persistent.c / erl_bif_atomics.c / erl_bif_counters.c / PR #9182"
+}

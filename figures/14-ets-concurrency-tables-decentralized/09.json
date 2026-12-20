@@ -1,0 +1,27 @@
+{
+  "type": "decision_tree",
+  "title": "高并发共享状态存储与 ETS 并发参数选型决策树",
+  "subtitle": "先分离只读大对象与纯整数计数，再按有序性、并发写强度与读写交替度锁定 ETS 组合",
+  "badge": "选型决策",
+  "width": 1240,
+  "nodes": [
+    {"id": "q1", "kind": "question", "label": "数据是否几乎只读、极少更新（分钟/小时级）且对象较大？"},
+    {"id": "o_pt", "kind": "recommend", "label": "改用 persistent_term 零拷贝共享", "detail": "避免每次 lookup 深拷贝数千词（如 Discord 一致性哈希环）；写操作需控频", "tone": "purple"},
+    {"id": "q2", "kind": "question", "label": "是否仅为固定槽位 64-bit 整数计数或连接标量选项？"},
+    {"id": "o_ac", "kind": "recommend", "label": "改用 counters / atomics 无锁原语", "detail": "零锁自旋、零表元数据开销（如 EMQX 用 atomics 替代每连接 ETS 省 ~3 KB）", "tone": "teal"},
+    {"id": "q3", "kind": "question", "label": "ETS 表是否需要按 Erlang 项序有序遍历或范围查询？"},
+    {"id": "o_ca", "kind": "recommend", "label": "ordered_set + write_concurrency: true/auto", "detail": "激活 CA-Tree 与去中心化计数；单进程顺序 next/2 场景保留 wc:false 复用静态栈", "tone": "blue"},
+    {"id": "o_auto", "kind": "recommend", "label": "set/bag + write_concurrency: auto", "detail": "自动 64–8192 锁 + 分片计数；读写高频交替时关闭 read_concurrency，大载荷存 Refc Binary", "tone": "green"},
+    {"id": "warn_mix", "kind": "antipattern", "label": "反模式：读写高频交替开 rc:true + 轮询 info(size)", "detail": "共享 CPU 下读偏向锁写切读引发分钟级自旋停顿（#12364），高频 info 阻塞于快照陷阱", "tone": "red"}
+  ],
+  "edges": [
+    {"from": "q1", "to": "o_pt", "label": "是（只读大结构）", "tone": "purple"},
+    {"from": "q1", "to": "q2", "label": "否（高频可变）", "tone": "blue"},
+    {"from": "q2", "to": "o_ac", "label": "是（纯整数/标量）", "tone": "teal"},
+    {"from": "q2", "to": "q3", "label": "否（动态键值记录）", "tone": "blue"},
+    {"from": "q3", "to": "o_ca", "label": "是（有序需求）", "tone": "blue"},
+    {"from": "q3", "to": "o_auto", "label": "否（哈希查找）", "tone": "green"},
+    {"from": "o_auto", "to": "warn_mix", "label": "常见误配", "tone": "red"}
+  ],
+  "note": "来源：OTP 29.2 ets.erl、Discord (2017)、EMQX PR #19256 与 Erlang/OTP #12364"
+}

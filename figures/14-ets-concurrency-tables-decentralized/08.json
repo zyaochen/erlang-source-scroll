@@ -1,0 +1,85 @@
+{
+  "type": "matrix_diff",
+  "title": "ETS 并发选项与无锁原语的读写锁及内存权衡对比",
+  "subtitle": "不同并发配置与替代原语在锁结构、拷贝成本、多核扩展与额外内存税上的精确边界",
+  "badge": "方案对照",
+  "width": 1240,
+  "name_col_width": 200,
+  "name_col_title": "存储方案 / 配置",
+  "columns": ["同步机制", "读/写拷贝成本", "额外内存开销", "适用与禁区"],
+  "rows": [
+    {
+      "name": "ETS 默认 set/tree",
+      "subtitle": "wc=false, rc=false",
+      "badge": "低内存基线",
+      "tone": "slate",
+      "cells": [
+        "单把表级普通 rwlock",
+        "深拷贝（除立即数/RefcBin/{}）",
+        "零锁桶数组、零分片计数",
+        "私表、单写少读或小表"
+      ]
+    },
+    {
+      "name": "ETS set + wc:auto",
+      "subtitle": "OTP 25+ 推荐默认",
+      "badge": "高频写入",
+      "tone": "green",
+      "cells": [
+        "外层 FR 锁 + 内层 64–8192 桶锁",
+        "深拷贝；update_counter 原地改",
+        "每表 4,240 B 计数(64核)+动态锁",
+        "多核读写大表；勿高频 info(size)"
+      ]
+    },
+    {
+      "name": "ETS ordered_set + wc",
+      "subtitle": "CA-Tree (OTP 22+)",
+      "badge": "并发有序",
+      "tone": "blue",
+      "cells": [
+        "无锁路由层 + 最多 65,536 基准锁",
+        "深拷贝 + 路由键副本",
+        "4,240 B 计数 + 动态 Base/Route",
+        "高并发有序写入与范围前缀检索"
+      ]
+    },
+    {
+      "name": "ETS + rc:true 叠加",
+      "subtitle": "FREQUENT_READ 锁",
+      "badge": "读突发专用",
+      "tone": "amber",
+      "cells": [
+        "每 Reader Group 独占 64 B 槽",
+        "读零缓存行冲突；写扫全组",
+        "64 RG 下 128 锁占 512 KiB",
+        "纯读突发佳；读写交替易自旋劣化"
+      ]
+    },
+    {
+      "name": "persistent_term",
+      "subtitle": "全局字面量区",
+      "badge": "零拷贝只读",
+      "tone": "purple",
+      "cells": [
+        "读无锁；写触发全局字面量 GC",
+        "读取零拷贝直返指针",
+        "仅存一份只读常量",
+        "路由环/配置；高频写引爆全节点停顿"
+      ]
+    },
+    {
+      "name": "atomics / counters",
+      "subtitle": "OTP 21.2+ 无锁原语",
+      "badge": "纯整数计数",
+      "tone": "teal",
+      "cells": [
+        "64-bit 硬件原子 / 每核分片数组",
+        "无深拷贝、无锁自旋",
+        "仅按槽位或核数线性分配",
+        "指标计数与共享标量标志位"
+      ]
+    }
+  ],
+  "note": "来源：OTP 29.2 erl_db.c / erl_db_hash.c / erl_db_catree.c / erl_flxctr.c / ethr_mutex.h 与 calc/14.py"
+}
