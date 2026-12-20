@@ -1,0 +1,25 @@
+{
+  "type": "decision_tree",
+  "title": "线上 GC 排障与调优选型树：先判停顿来源再定边界",
+  "subtitle": "区分真内存泄漏、老年代二进制滞留与单进程巨堆，拒绝盲目全局调低 fullsweep_after",
+  "badge": "排障选型",
+  "width": 1280,
+  "nodes": [
+    {"id": "q1", "kind": "question", "label": "症状是 RSS 持续攀升（含 binary 占比高）还是周期尾延迟毛刺？"},
+    {"id": "q_bin", "kind": "question", "label": "recon:bin_leak/1 触发后是否骤降，或单进程堆本身持续膨胀？"},
+    {"id": "o_bin", "kind": "recommend", "label": "老年代 Refc Binary 滞留 / 子串切片锁定", "detail": "短切片改用 binary:copy/1；长连接空窗配 hibernate；局部进程降 fullsweep_after 至 20–100", "tone": "amber"},
+    {"id": "o_mhs", "kind": "recommend", "label": "单进程状态失控：加 max_heap_size 与分片", "detail": "按业务上界 2.5x–3x 设 max_heap_size（配 include_shared_binaries），热状态迁 ETS 或多进程分片", "tone": "blue"},
+    {"id": "q_lat", "kind": "question", "label": "system_monitor long_gc / large_heap 是否指向少数大堆进程？"},
+    {"id": "o_split", "kind": "recommend", "label": "消除巨堆与 #11841 频繁 Major GC", "detail": "拆分超 128K 词巨堆防打满 Dirty CPU；核查长寿二进制进程的 gc_full 占比与 OTP 补丁", "tone": "green"},
+    {"id": "warn", "kind": "antipattern", "label": "反模式：全局设置 ERL_FULLSWEEP_AFTER=0", "detail": "20,000 周期拷贝量增至 12.9x（1,040M vs 80.5M 词），把稳态 CPU 耗尽在重复搬运老年代", "tone": "red"}
+  ],
+  "edges": [
+    {"from": "q1", "to": "q_bin", "label": "内存/RSS 攀升", "tone": "amber"},
+    {"from": "q1", "to": "q_lat", "label": "延迟毛刺 / CPU 高", "tone": "blue"},
+    {"from": "q_bin", "to": "o_bin", "label": "bin_leak 骤降", "tone": "amber"},
+    {"from": "q_bin", "to": "o_mhs", "label": "堆持续膨胀", "tone": "blue"},
+    {"from": "q_lat", "to": "o_split", "label": "命中大堆/gc_full", "tone": "green"},
+    {"from": "o_bin", "to": "warn", "label": "调优雷区", "tone": "red"}
+  ],
+  "note": "来源：OTP 29.2 erl_gc.c、recon:bin_leak/1 与 calc/12.py（fullsweep_after=0 相对 65535 拷贝放大 12.92x）。"
+}

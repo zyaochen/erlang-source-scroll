@@ -1,0 +1,31 @@
+{
+  "type": "spacetime",
+  "title": "socket NIF 批收发时序：直读与超阈值切脏核",
+  "subtitle": "调用进程在普通调度器直发非阻塞 syscall；OTP 29 recvmmsg/sendmmsg 逾 64 条自动切 Dirty I/O",
+  "badge": "批 I/O 时序",
+  "width": 1180,
+  "lane_height": 96,
+  "nodes": [
+    {"id": "proc", "label": "业务进程", "role": "调用 socket:recvmmsg/6", "tone": "blue", "icon": "server"},
+    {"id": "nif", "label": "prim_socket NIF", "role": "普通核 (vlen <= 64)", "tone": "green", "icon": "bolt"},
+    {"id": "dirty", "label": "Dirty I/O 调度器", "role": "批大小 > 64 自动切入", "tone": "amber", "icon": "crown"},
+    {"id": "poll", "label": "Poll 线程 (+IOt)", "role": "epoll / kqueue (512/批)", "tone": "purple", "icon": "clock"}
+  ],
+  "events": [
+    {"node": "nif", "t": 2.1, "kind": "commit", "label": "vlen<=64 单 heapPool 直读", "pos": "above", "tone": "green"},
+    {"node": "dirty", "t": 5.2, "kind": "dot", "label": "recvmmsg(fd, vlen<=1024)", "tone": "amber"},
+    {"node": "poll", "t": 7.6, "kind": "dot", "label": "FD 可读唤醒并撤防", "tone": "purple"}
+  ],
+  "messages": [
+    {"from": "proc", "to": "nif", "t1": 0.6, "t2": 1.4, "label": "recvmmsg(Sock, vlen=64, BufSz, ...)", "mono": true, "tone": "blue"},
+    {"from": "nif", "to": "proc", "t1": 2.3, "t2": 3.2, "label": "就绪：{ok, Msgs} 零消息转发直返", "mono": true, "tone": "green"},
+    {"from": "proc", "to": "nif", "t1": 3.7, "t2": 4.2, "label": "大批量 vlen=256 (> 64)", "tone": "amber"},
+    {"from": "nif", "to": "dirty", "t1": 4.3, "t2": 4.9, "label": "enif_schedule_nif(DIRTY_JOB_IO_BOUND)", "mono": true, "tone": "amber"},
+    {"from": "dirty", "to": "poll", "t1": 5.8, "t2": 6.6, "label": "遇 EAGAIN 调 enif_select(READ)", "mono": true, "tone": "purple"},
+    {"from": "poll", "to": "proc", "t1": 7.9, "t2": 9.0, "label": "{'$socket', Sock, select, Handle}", "mono": true, "tone": "teal"}
+  ],
+  "callouts": [
+    {"node": "nif", "t": 6.4, "text": "vlen=64 留在普通核兼得 64x 系统调用削减与零脏核跳变（10 万包/秒省 68.5% CPU）；vlen>64 切脏核防阻塞软实时抢占，封顶 1,024 条。", "side": "bottom", "tone": "green"}
+  ],
+  "note": "来源：OTP 29.2 prim_socket_nif.c:516,6731,7510、unix_socket_syncio.c:263,4156 与 calc/11.py"
+}

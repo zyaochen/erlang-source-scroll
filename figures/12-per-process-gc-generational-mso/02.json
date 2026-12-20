@@ -1,0 +1,39 @@
+{
+  "type": "quorum_ring",
+  "mode": "quorum",
+  "title": "每进程独立堆隔离：无跨堆写入省去写屏障与全局 STW",
+  "subtitle": "进程私有堆只读共享字面量区与 Refc 二进制池，回收互不阻塞",
+  "badge": "隔离拓扑",
+  "width": 1160,
+  "body_height": 470,
+  "nodes": [
+    {"id": "p1", "label": "Proc A", "tag": "堆 233w 独立 GC", "angle": -90, "tone": "blue", "icon": "server"},
+    {"id": "p2", "label": "Proc B", "tag": "Minor GC 中", "angle": -18, "tone": "green", "icon": "bolt"},
+    {"id": "lit", "label": "Literal 1 GiB", "tag": "只读跳过零拷贝", "angle": 54, "tone": "purple", "icon": "crown"},
+    {"id": "bin", "label": "Binary Pool", "tag": ">64 B 引用计数", "angle": 126, "tone": "amber", "icon": "server"},
+    {"id": "p3", "label": "Proc C", "tag": "Dirty Fullsweep", "angle": 198, "tone": "red", "icon": "clock"}
+  ],
+  "groups": [
+    {"label": "私有进程堆（各自独立回收）", "members": ["p1", "p2", "p3"], "tone": "blue"},
+    {"label": "全节点共享区（不随进程堆复制）", "members": ["lit", "bin"], "tone": "amber"}
+  ],
+  "edges": [
+    {"from": "p1", "to": "p2", "label": "发消息深拷贝", "tone": "blue", "curve": 14},
+    {"from": "p1", "to": "lit", "label": "直接指针(跳过)", "tone": "purple", "dashed": true, "curve": 18},
+    {"from": "p2", "to": "bin", "label": "BinRef 挂 MSO", "tone": "amber", "curve": -14},
+    {"from": "p3", "to": "bin", "label": "卸载至 Dirty CPU", "tone": "red", "dashed": true, "curve": 16}
+  ],
+  "side_notes": [
+    {
+      "title": "无写屏障前提",
+      "text": "不可变数据消除 Old 指向 Young 的指针，Minor GC 无需跨代记忆集与写屏障，单进程死掉整块归还分配器。",
+      "tone": "blue"
+    },
+    {
+      "title": "停顿边界",
+      "text": "Proc C 触发 128K 词大堆 Fullsweep 时迁入 Dirty CPU 池，Proc A 与 B 仍在普通调度器零干扰推进。",
+      "tone": "green"
+    }
+  ],
+  "note": "来源：OTP 29.2 erl_gc.h (ERTS_POTENTIALLY_LONG_GC_HSIZE=131072)、erl_mmap.h (1 GiB) 与 erl_bits.h (64 B)。"
+}

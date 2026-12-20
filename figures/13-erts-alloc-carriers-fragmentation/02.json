@@ -1,0 +1,40 @@
+{
+  "type": "quorum_ring",
+  "mode": "quorum",
+  "title": "十类专用分配器按寿命分池：每核无锁加全局零号兜底",
+  "subtitle": "除 temp_alloc 线程私有与 literal_alloc 全局独占外，其余八类默认每调度器一实例并各挂独立载体池",
+  "badge": "分池架构",
+  "width": 1220,
+  "body_height": 510,
+  "nodes": [
+    {"id": "eheap", "label": "eheap_alloc", "tag": "进程堆 acul=45%", "angle": -90, "tone": "blue", "icon": "server"},
+    {"id": "binary", "label": "binary_alloc", "tag": "Refc 二进制 60%", "angle": -25, "tone": "blue", "icon": "bolt"},
+    {"id": "ets", "label": "ets_alloc", "tag": "ETS 键值 60%", "angle": 35, "tone": "teal", "icon": "server"},
+    {"id": "core", "label": "sl / std / fix / drv", "tag": "常规与定长 60%", "angle": 100, "tone": "green", "icon": "clock"},
+    {"id": "ll", "label": "ll_alloc", "tag": "长寿结构 85%", "angle": 165, "tone": "amber", "icon": "crown"},
+    {"id": "spec", "label": "temp / literal", "tag": "禁迁移特例池", "angle": -150, "tone": "purple", "icon": "zzz"}
+  ],
+  "groups": [
+    {"label": "每核无锁 + 独立载体池（默认 aoffcbf）", "members": ["eheap", "binary", "ets", "core", "ll"], "tone": "blue"},
+    {"label": "无迁移专用（temp 用 af / literal 用 aobf）", "members": ["spec"], "tone": "purple"}
+  ],
+  "edges": [
+    {"from": "eheap", "to": "binary", "label": "独立载体池隔离（+Mucp :）", "tone": "blue", "curve": 18},
+    {"from": "binary", "to": "ets", "label": "按寿命分仓防相互钉死", "tone": "teal", "curve": 18},
+    {"from": "ll", "to": "core", "label": "ll 禁用 SBC（sbct=无穷）", "tone": "amber", "dashed": true, "curve": 18},
+    {"from": "spec", "to": "eheap", "label": "共用 mseg / sys 底座", "tone": "slate", "dashed": true, "curve": -16}
+  ],
+  "side_notes": [
+    {
+      "title": "实例化规模（N 核）",
+      "text": "每类线程偏好分配器默认创建 N+1 个实例：1..N 绑普通调度器（零锁），0 号加锁兜底非调度线程，+Mdai 可加 Dirty 专用实例。",
+      "tone": "blue"
+    },
+    {
+      "title": "防跨类污染（OTP 24+）",
+      "text": "OTP 22 曾将全部载体池合并为单池，导致长寿块混入短寿载体；OTP 24（OTP-16898）恢复默认按分配器类别隔离。",
+      "tone": "amber"
+    }
+  ],
+  "note": "来源：OTP 29.2 erl_alloc.types、erl_alloc.c:220-727 与 erl_mmap.h:99"
+}

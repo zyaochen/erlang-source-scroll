@@ -1,0 +1,30 @@
+{
+  "type": "state_machine",
+  "title": "每进程 GC 状态机：年轻代升级与大堆后台卸载",
+  "subtitle": "入口先查延迟与 128K 词大堆阈值，再按双代与虚拟堆决定 Minor、Fullsweep 或熔断",
+  "badge": "状态机",
+  "width": 1180,
+  "row_height": 170,
+  "states": [
+    {"id": "entry", "label": "GC 入口检查", "sub": "test_heap / vheap 超限 / FORCE_GC", "row": 0, "col": 0, "tone": "blue", "icon": "bolt"},
+    {"id": "delay", "label": "弃堆延迟 / Dirty 卸载", "sub": "abandoned_heap + Dirty CPU 队列", "row": 0, "col": 1, "tone": "amber", "icon": "clock"},
+    {"id": "minor", "label": "Minor GC", "sub": "仅扫 Young，成熟项晋升 Old", "row": 1, "col": 0, "tone": "green", "icon": "server"},
+    {"id": "major", "label": "Major / Fullsweep", "sub": "合并 Young+Old，清老年代 MSO", "row": 1, "col": 1, "tone": "purple", "icon": "crown"},
+    {"id": "kill", "label": "熔断终止 (killed)", "sub": "超 max_heap_size 返回 -2 免分配", "row": 1, "col": 2, "tone": "red", "icon": "crash"}
+  ],
+  "transitions": [
+    {"from": "entry", "to": "delay", "label": "sz>=128K 词或 F_DISABLE_GC", "tone": "amber", "curve": -18},
+    {"from": "delay", "to": "minor", "label": "Dirty CPU 接手 Minor", "tone": "green", "curve": -22},
+    {"from": "delay", "to": "major", "label": "Dirty CPU 接手 Major", "tone": "purple", "curve": 22},
+    {"from": "entry", "to": "minor", "label": "gen_gcs<65535 且非强制", "tone": "green", "curve": -16},
+    {"from": "minor", "to": "major", "label": "Old 满或 bin_old_vheap 超限(-1)", "tone": "purple", "curve": -18},
+    {"from": "major", "to": "kill", "label": "双空间预检超 max_heap_size", "tone": "red", "curve": -18},
+    {"from": "minor", "to": "kill", "label": "预估超 max_heap_size", "tone": "red", "style": "dashed", "curve": 46}
+  ],
+  "guards_title": "核心不变量与护栏（OTP 29.2 erl_gc.c）",
+  "guards": [
+    "预检熔断先于分配：minor/major 在 ERTS_HEAP_ALLOC 前按双空间口径校核 max_heap_size，返回 -2 直接自杀避免 OOM",
+    "大堆卸载防普通核阻塞：check_for_possibly_long_gc 估算 >= 131,072 词即标 F_DIRTY_*_GC 移交 Dirty CPU 池"
+  ],
+  "note": "来源：OTP 29.2 erts/emulator/beam/erl_gc.c:696-971、1406-1585、1863-1968。"
+}

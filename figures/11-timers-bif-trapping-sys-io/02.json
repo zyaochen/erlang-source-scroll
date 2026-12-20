@@ -1,0 +1,88 @@
+{
+  "type": "log_tape",
+  "title": "每调度器双层时间轮剖面：近轮一毫秒与远轮八秒分级",
+  "subtitle": "每核独占 32,769 槽位（约 257.17 KiB），配 64 组 512 槽位计数与每轮 10,000 预算让出",
+  "badge": "时间轮剖面",
+  "width": 1200,
+  "panels": [
+    {
+      "label": "(a) ErtsTimerWheel 三级分流：按相对超时距离决定落入 At-Once、Soon、Later 或红黑树",
+      "replicas": [
+        {
+          "label": "At-Once [-1]",
+          "role": "1 槽 (t <= pos)",
+          "icon": "bolt",
+          "tone": "red",
+          "commit_idx": 1,
+          "entries": [
+            {"idx": 1, "term": 0, "cmd": "已到期立即触发", "state": "committed"}
+          ]
+        },
+        {
+          "label": "Soon [0..16383]",
+          "role": "1 ms/槽 (16.384 s)",
+          "icon": "clock",
+          "tone": "blue",
+          "commit_idx": 3,
+          "entries": [
+            {"idx": 1, "term": 1, "cmd": "pos+1 ms", "state": "committed"},
+            {"idx": 2, "term": 1, "cmd": "pos+33 ms", "state": "committed"},
+            {"idx": 3, "term": 1, "cmd": "pos+5000 ms", "state": "committed"}
+          ]
+        },
+        {
+          "label": "Later [16384..32767]",
+          "role": "8,192 ms/槽 (37.28 h)",
+          "icon": "server",
+          "tone": "amber",
+          "commit_idx": 2,
+          "entries": [
+            {"idx": 1, "term": 2, "cmd": "30 s 心跳", "state": "pending"},
+            {"idx": 2, "term": 2, "cmd": "3600 s 过期", "state": "pending"}
+          ]
+        },
+        {
+          "label": "HL time_tree",
+          "role": ">= 37.28 h 红黑树",
+          "icon": "crown",
+          "tone": "purple",
+          "commit_idx": 1,
+          "entries": [
+            {"idx": 1, "term": 3, "cmd": "超长定时单挂钩", "state": "conflict"}
+          ]
+        }
+      ],
+      "callout": "插入与取消均为 O(1) 双向循环链表操作；64 个 scnt[i]（每组 512 槽）将最近到期查找封顶在 1,024 槽内"
+    },
+    {
+      "label": "(b) erts_bump_timers 推进与让出：当 pos + 8192 >= later.pos 时将远轮槽整体迁入近轮",
+      "replicas": [
+        {
+          "label": "预算 10,000",
+          "role": "触发/迁移扣费表",
+          "icon": "clock",
+          "tone": "green",
+          "commit_idx": 3,
+          "entries": [
+            {"idx": 1, "term": 1, "cmd": "空槽扫描 = 1", "state": "committed"},
+            {"idx": 2, "term": 5, "cmd": "远迁近 = 5", "state": "committed"},
+            {"idx": 3, "term": 100, "cmd": "到期回调 = 100", "state": "committed"}
+          ]
+        },
+        {
+          "label": "哨兵让出续跑",
+          "role": "防定时器风暴锁核",
+          "icon": "bolt",
+          "tone": "teal",
+          "commit_idx": 2,
+          "entries": [
+            {"idx": 1, "term": 100, "cmd": "100 回调即停", "state": "committed"},
+            {"idx": 2, "term": 0, "cmd": "余链留 sentinel", "state": "pending"}
+          ]
+        }
+      ],
+      "callout": "单次 erts_bump_timers 最多触发 100 个定时器（或迁移 2,000 个远轮项），未完链表挂在 sentinel 待下次续跑"
+    }
+  ],
+  "note": "来源：OTP 29.2 erl_time.h / time.c:221-320,783-890 与 calc/11.py"
+}

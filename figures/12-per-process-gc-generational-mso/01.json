@@ -1,0 +1,43 @@
+{
+  "type": "evolution_chain",
+  "title": "BEAM GC 四代演进：从全堆复制到分代与大堆卸载",
+  "subtitle": "围绕每进程独立堆不断压缩停顿上界、削减拷贝与隔离大堆（OTP R1–29.2）",
+  "badge": "演进链",
+  "width": 1240,
+  "cols": 4,
+  "steps": [
+    {
+      "era": "R1–R7",
+      "title": "单代 Cheney 复制",
+      "problem": "Share-Nothing 需快速回收短命进程与高频临时项，不能全节点停顿",
+      "breakthrough": "每进程独立栈堆双空间复制，停顿只与单进程存活词数成正比",
+      "new_pain": "长寿状态每次 GC 重复拷贝，大状态进程 CPU 开销过高",
+      "tone": "slate"
+    },
+    {
+      "era": "R8–OTP 18",
+      "title": "分代高水位与 MSO",
+      "problem": "长寿数据结构反复被拷贝，大二进制在进程间深拷贝浪费内存",
+      "breakthrough": "引入 Old Heap、High-Water Mark 晋升与 MSO 堆外引用清单",
+      "new_pain": "消息先拷贝进年轻堆，字面量靠堆边界反推，大堆仍卡普通核",
+      "tone": "amber"
+    },
+    {
+      "era": "OTP 19–25",
+      "title": "字面量区与 Dirty GC",
+      "problem": "消息队列拖累 GC，大堆进程 Fullsweep 阻塞普通调度器数毫秒",
+      "breakthrough": "1 GiB 虚拟字面量区、off_heap 邮箱、128K 词 Dirty GC 与 max_heap_size",
+      "new_pain": "堆外 Refc Binary 仍可绕过 max_heap_size，旧 ProcBin 体积偏大",
+      "tone": "blue"
+    },
+    {
+      "era": "OTP 26–29.2",
+      "title": "BinRef 与全口径熔断",
+      "problem": "堆外大二进制绕过单进程 OOM 熔断，旧代 MSO 扫描仍有开销",
+      "breakthrough": "include_shared_binaries 补齐熔断，3 词 BinRef 与代龄早停提速",
+      "new_pain": "长寿二进制在 erl_gc.c:3293 仍会触发 #11841 双倍 Major GC 乒乓",
+      "tone": "green"
+    }
+  ],
+  "note": "来源：OTP 29.2 erts/emulator/beam/erl_gc.c、GarbageCollection.md 与 PR #6345 / #8104 / #11841。"
+}

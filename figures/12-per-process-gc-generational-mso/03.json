@@ -1,0 +1,71 @@
+{
+  "type": "log_tape",
+  "title": "Cheney 双空间复制：原地转发标记免递归广度扫描",
+  "subtitle": "根集先拷首层并在原位覆写转发指针，随后 n_hp 追赶 n_htop 完成全图迁移",
+  "badge": "内存剖面",
+  "width": 1180,
+  "panels": [
+    {
+      "label": "(a) 复制前（From-Space 含活对象、垃圾与字面量指针）与根集入口",
+      "replicas": [
+        {
+          "label": "Rootset",
+          "role": "栈 / 寄存器 / 字典",
+          "icon": "crown",
+          "tone": "blue",
+          "commit_idx": 3,
+          "entries": [
+            {"idx": 1, "term": 0, "cmd": "X0 -> Tuple A", "state": "committed"},
+            {"idx": 2, "term": 0, "cmd": "Y0 -> Cons B", "state": "committed"},
+            {"idx": 3, "term": 0, "cmd": "Y1 -> Lit C", "state": "committed"}
+          ]
+        },
+        {
+          "label": "From-Space",
+          "role": "原年轻堆 (htop 满)",
+          "icon": "server",
+          "tone": "amber",
+          "commit_idx": 4,
+          "entries": [
+            {"idx": 1, "term": 1, "cmd": "Tuple A {B,C}", "state": "committed"},
+            {"idx": 2, "term": 1, "cmd": "Dead Tuple X", "state": "conflict"},
+            {"idx": 3, "term": 1, "cmd": "Cons B [42|[]]", "state": "committed"},
+            {"idx": 4, "term": 1, "cmd": "Dead Map Y", "state": "conflict"}
+          ]
+        }
+      ]
+    },
+    {
+      "label": "(b) 复制后：From-Space 留 Move Marker 供共享指针复用，To-Space 紧致零碎片",
+      "replicas": [
+        {
+          "label": "From-Space",
+          "role": "覆写转发后整块释放",
+          "icon": "bolt",
+          "tone": "red",
+          "commit_idx": 3,
+          "entries": [
+            {"idx": 1, "term": 1, "cmd": "A[0]=BoxPtr(A')", "state": "conflict"},
+            {"idx": 2, "term": 1, "cmd": "Dead X (丢弃)", "state": "uncommitted"},
+            {"idx": 3, "term": 1, "cmd": "B[0]=NON_VAL B'", "state": "conflict"},
+            {"idx": 4, "term": 1, "cmd": "Dead Y (丢弃)", "state": "uncommitted"}
+          ]
+        },
+        {
+          "label": "To-Space",
+          "role": "n_hp == n_htop 收敛",
+          "icon": "server",
+          "tone": "green",
+          "commit_idx": 2,
+          "entries": [
+            {"idx": 1, "term": 2, "cmd": "Tuple A'{B',C}", "state": "committed"},
+            {"idx": 2, "term": 2, "cmd": "Cons B'[42|[]]", "state": "committed"},
+            {"idx": 3, "term": 2, "cmd": "空闲区 (供新分配)", "state": "uncommitted"},
+            {"idx": 4, "term": 2, "cmd": "Stack (栈顶向下)", "state": "committed"}
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "来源：OTP 29.2 erl_gc.h (move_cons 用 THE_NON_VALUE，move_boxed 覆写头词) 与 erl_gc.c (sweep)。Lit C 跳过零拷贝。"
+}

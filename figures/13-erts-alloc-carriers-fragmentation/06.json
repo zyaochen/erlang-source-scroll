@@ -1,0 +1,31 @@
+{
+  "type": "state_machine",
+  "title": "多块载体迁移状态机：属主不变与雇主借调的并发边界",
+  "subtitle": "Carrier.allctr 原子字打包雇主指针与 IN_POOL / BUSY / HOMECOMING 三标志，空载体永远由属主回收",
+  "badge": "载体状态",
+  "width": 1200,
+  "row_height": 176,
+  "states": [
+    {"id": "home", "label": "IS_HOME", "sub": "属主分配并雇佣，挂 mbc_list", "row": 0, "col": 0, "tone": "green", "icon": "crown"},
+    {"id": "pool", "label": "IN_POOL", "sub": "弃入无锁环池，属主代管释放", "row": 0, "col": 1, "tone": "blue", "icon": "server"},
+    {"id": "foreign", "label": "FOREIGN (TRAITOR)", "sub": "异核借调雇佣，释放重路由", "row": 0, "col": 2, "tone": "amber", "icon": "bolt"},
+    {"id": "return", "label": "HOMECOMING", "sub": "异核经 DDQ 归还属主核验", "row": 1, "col": 1, "tone": "purple", "icon": "clock"},
+    {"id": "empty", "label": "DEALLOC", "sub": "仅属主归还 mseg_alloc / OS", "row": 1, "col": 0, "tone": "slate", "icon": "zzz"}
+  ],
+  "transitions": [
+    {"from": "home", "to": "pool", "label": "利用率 <= acul 且防抖归零", "tone": "blue", "curve": -22},
+    {"from": "pool", "to": "home", "label": "属主 pooled_tree 优先取回", "tone": "green", "curve": 24},
+    {"from": "pool", "to": "foreign", "label": "异核沿 prev 搜池借走", "tone": "amber", "curve": -22},
+    {"from": "foreign", "to": "return", "label": "异核弃用或清空置 HOMECOMING", "tone": "purple", "curve": 22},
+    {"from": "return", "to": "pool", "label": "仍有活块：属主入 pooled_tree", "tone": "blue", "curve": -22},
+    {"from": "return", "to": "empty", "label": "已变空：属主执行释放", "tone": "slate", "curve": 18},
+    {"from": "home", "to": "empty", "label": "全块清空直接释放", "tone": "slate", "curve": -18}
+  ],
+  "guards_title": "防抖、防坏簇与页回收护栏（erl_alloc_util.c）",
+  "guards": [
+    "防抖滞回：分配 +8、释放 -10（上限 1000），净释放回落归零且实例与单载体利用率均 <= acul 才触发弃用",
+    "防坏簇搜索：单次搜池上限 100 个载体且跳过 BUSY；先查本地 pooled_tree 并以其作入口打破哨兵热点（OTP 17.4+）",
+    "空页回收：利用率 <= acful 时至多对 100 个空闲块调 madvise（默认 MADV_FREE，+Mumadtn true 改 MADV_DONTNEED）"
+  ],
+  "note": "来源：OTP 29.2 CarrierMigration.md、erl_alloc_util.c:385-417, 2255-2300, 2661-2684 & 3189"
+}

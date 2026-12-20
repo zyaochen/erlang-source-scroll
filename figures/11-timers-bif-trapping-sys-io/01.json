@@ -1,0 +1,62 @@
+{
+  "type": "evolution_chain",
+  "title": "定时、让出与 I/O 演进：拆解全局锁与调用开销",
+  "subtitle": "从全局时间轮与单驱动端口，演进到每核分层轮、YCF 协程与批量 socket NIF（OTP R16–29.2）",
+  "badge": "演进链",
+  "width": 1240,
+  "cols": 4,
+  "steps": [
+    {
+      "era": "OTP R16–17",
+      "title": "全局锁时间轮与 Port I/O",
+      "problem": "全节点共用一把时间轮锁，长 BIF 阻塞调度器，inet_drv 经 Port 转发",
+      "breakthrough": "R17 为 term_to_binary 等补齐手工 BIF_TRAP 与魔术二进制续跑",
+      "new_pain": "多核高频启停定时器锁争用严重，单线程 poll 成为百万连接瓶颈",
+      "tone": "slate"
+    },
+    {
+      "era": "OTP 18–20",
+      "title": "每核分层时间轮与单调钟",
+      "problem": "全局时间轮锁限制多核扩展，系统跳表破坏相对超时精度",
+      "breakthrough": "每调度器独占 Soon/Later 双层轮与红黑树服务，引入单调时钟",
+      "new_pain": "手工编写 BIF_TRAP 状态机样板繁杂，复杂 C 逻辑极易漏清理",
+      "tone": "amber"
+    },
+    {
+      "era": "OTP 21–25",
+      "title": "多轮询线程、YCF 与 socket",
+      "problem": "单 poll 线程饱和，传统 timer_server 拥塞，C 让出维护成本高",
+      "breakthrough": "引入 +IOt/+IOp/+IOs、YCF 自动协程、enif_select 与现代 socket NIF",
+      "new_pain": "小包高频 UDP 仍受单包 syscall 限制，recv 缓冲区易被子二进制滞留",
+      "tone": "blue"
+    },
+    {
+      "era": "OTP 26–29.2",
+      "title": "默认多跳变与批量 mmsg",
+      "problem": "单次 recvmsg/sendmsg 系统调用在十万 PPS 场景下消耗大量内核切换",
+      "breakthrough": "默认 multi_time_warp，OTP 29 新增 recvmmsg/sendmmsg（阈值 64 切脏核）",
+      "new_pain": "超阈值批处理需权衡脏核跳变开销，高频短定时仍受 timerfd 影响",
+      "tone": "green"
+    }
+  ],
+  "branches": [
+    {
+      "title": "低延迟短连接与 UDP 路线",
+      "detail": "直用 socket NIF + enif_select + recvmmsg (vlen<=64)，消除 Port 锁并削减 68.5% 调用开销",
+      "tone": "teal"
+    },
+    {
+      "title": "海量定时与高并发 TCP 路线",
+      "detail": "用 erlang:send_after/3 配合抖动打散与 {async, true} 取消，按需配 +IOt/+IOp/+IOs",
+      "tone": "purple"
+    }
+  ],
+  "sticky_notes": [
+    {
+      "title": "三轴共同目标",
+      "text": "定时器、BIF 切片与内核轮询都在做同一件事：守住 4000 归约抢占边界，避免任何 C 路径独占普通调度器。",
+      "tone": "amber"
+    }
+  ],
+  "note": "来源：OTP 29.2 time.c / erl_hl_timer.c / AutomaticYieldingOfCCode.md / CheckIO.md / PR #10564"
+}

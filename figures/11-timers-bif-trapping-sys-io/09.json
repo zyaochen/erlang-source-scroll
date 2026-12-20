@@ -1,0 +1,89 @@
+{
+  "type": "log_tape",
+  "title": "二十万连接网关两帧对照：同步风暴与抖动批收发收敛",
+  "subtitle": "16 核 20 万连接叠加 10 MiB 解码与 20 万 PPS UDP：同毫秒风暴触发 125 轮让出，治理后全线平滑",
+  "badge": "算例对照",
+  "width": 1200,
+  "panels": [
+    {
+      "label": "(a) 治理前：20 万 30s 心跳对齐同毫秒（12,500/核）+ 未切片解码概念基线 + 单包 recvmsg",
+      "replicas": [
+        {
+          "label": "时间轮 1 ms 槽",
+          "role": "12,500/核齐爆",
+          "icon": "crash",
+          "tone": "red",
+          "commit_idx": 1,
+          "entries": [
+            {"idx": 1, "term": 1, "cmd": "bump #1 (100)", "state": "conflict"},
+            {"idx": 2, "term": 2, "cmd": "bump #2 (100)", "state": "conflict"},
+            {"idx": 3, "term": 125, "cmd": "...共 125 轮让出", "state": "conflict"}
+          ]
+        },
+        {
+          "label": "10 MiB 解码对比",
+          "role": "无切片基线参考",
+          "icon": "bolt",
+          "tone": "amber",
+          "commit_idx": 1,
+          "entries": [
+            {"idx": 1, "term": 0, "cmd": "独占 66.7 ms", "state": "conflict"}
+          ]
+        },
+        {
+          "label": "UDP 20 万 PPS",
+          "role": "vlen=1 单包调用",
+          "icon": "server",
+          "tone": "red",
+          "commit_idx": 2,
+          "entries": [
+            {"idx": 1, "term": 1, "cmd": "200k syscall/s", "state": "conflict"},
+            {"idx": 2, "term": 2, "cmd": "CPU 230.0 ms/s", "state": "conflict"}
+          ]
+        }
+      ],
+      "callout": "同毫秒齐爆把单槽塞满 12,500 个定时器（125 轮让出），单包 UDP 每秒消耗 20 万次系统调用与 230.00 ms CPU"
+    },
+    {
+      "label": "(b) 治理后：心跳加 +-5s 抖动 + binary_to_term 21 片让出 + recvmmsg (vlen=64)",
+      "replicas": [
+        {
+          "label": "时间轮 10,000 槽",
+          "role": "1.25 定时/ms/核",
+          "icon": "clock",
+          "tone": "green",
+          "commit_idx": 3,
+          "entries": [
+            {"idx": 1, "term": 1, "cmd": "槽 t: 1 项", "state": "committed"},
+            {"idx": 2, "term": 2, "cmd": "槽 t+1: 2 项", "state": "committed"},
+            {"idx": 3, "term": 3, "cmd": "单轮零让出", "state": "committed"}
+          ]
+        },
+        {
+          "label": "10 MiB BIF Trap",
+          "role": "128 B/red 切 21 片",
+          "icon": "bolt",
+          "tone": "blue",
+          "commit_idx": 2,
+          "entries": [
+            {"idx": 1, "term": 1, "cmd": "500 KiB/片", "state": "committed"},
+            {"idx": 2, "term": 21, "cmd": "单段 <=3.18 ms", "state": "committed"}
+          ]
+        },
+        {
+          "label": "recvmmsg vlen=64",
+          "role": "留在普通核批收",
+          "icon": "server",
+          "tone": "teal",
+          "commit_idx": 2,
+          "entries": [
+            {"idx": 1, "term": 64, "cmd": "3,125 syscall/s", "state": "committed"},
+            {"idx": 2, "term": 64, "cmd": "CPU 72.5 ms/s", "state": "committed"}
+          ]
+        }
+      ],
+      "callout": "总定时内存仅 80.31 MiB（含 16 个轮 4.02 MiB）；UDP 调用降 64x、CPU 省 68.5%；解码最大连续占用缩短 21x"
+    }
+  ],
+  "note": "来源：5.4 示意算例，全部数值由 calc/11.py 按 OTP 29.2 源码常数复算"
+}

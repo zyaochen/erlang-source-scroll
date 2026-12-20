@@ -1,0 +1,85 @@
+{
+  "type": "matrix_diff",
+  "title": "长耗时 BIF 切片对照：手工让出与 YCF 协程",
+  "subtitle": "六类高频重操作在 4000 归约预算下的步长常数、状态载体与 GC 约束",
+  "badge": "切片对照",
+  "width": 1240,
+  "name_col_width": 185,
+  "name_col_title": "BIF / 机制",
+  "columns": ["实现方式与源码", "每片吞吐上限 (4000 reds)", "跨片状态载体", "主要边界与注意事项"],
+  "rows": [
+    {
+      "name": "lists:reverse/2",
+      "subtitle": "erl_bif_lists.c",
+      "badge": "无状态手工",
+      "tone": "green",
+      "cells": [
+        "手工 BIF_TRAP2 重入自身",
+        "onheap 240,000 / alloc 160,000 节点",
+        "仅 X0=list, X1=tail，零魔术二进制",
+        "堆剩空间 > 8 词优先免预扫描反转"
+      ]
+    },
+    {
+      "name": "re:run/2,3",
+      "subtitle": "erl_bif_re.c",
+      "badge": "PCRE2 切片",
+      "tone": "blue",
+      "cells": [
+        "手工 BIF_TRAP3 到 re_match_trap",
+        "LOOP_FACTOR=16 -> 64,000 次回溯循环",
+        "RestartContext 魔术二进制",
+        "遇复杂回溯仍耗多片，需配 match_limit"
+      ]
+    },
+    {
+      "name": "binary_to_term/1",
+      "subtitle": "external.c",
+      "badge": "多阶段手工",
+      "tone": "amber",
+      "cells": [
+        "B2TSize -> B2TDecodeInit -> Decode",
+        "128 B/red -> 512,000 B (500 KiB)/片",
+        "B2TContext 魔术二进制 + HeapFactory",
+        "预分配后禁再调 HAlloc (GH-11404 修复)"
+      ]
+    },
+    {
+      "name": "term_to_binary/2",
+      "subtitle": "external.c + dist.h",
+      "badge": "手工 + YCF",
+      "tone": "teal",
+      "cells": [
+        "手工编码 + YCF 排序 + 分块 zlib",
+        "LOOP=32, 压缩块 256 KiB (262,144 B)/片",
+        "TTBContext + erts_qsort_ycf 状态",
+        "10 MiB 压缩切 40 块（39 次 trap）"
+      ]
+    },
+    {
+      "name": "ets:select/2,3",
+      "subtitle": "erl_db_hash.c / tree.c",
+      "badge": "表迭代切片",
+      "tone": "purple",
+      "cells": [
+        "BIF_TRAP1 到 ets_select_trap_1",
+        "hash 1,000 步 / ordered_set 40,000 步",
+        "Continuation 元组 + 临时 fixtable",
+        "锁仅按桶/片持有，释放后允许并发读写"
+      ]
+    },
+    {
+      "name": "maps:from_list/1 等",
+      "subtitle": "erl_map.c + utils.c",
+      "badge": "YCF 自动",
+      "tone": "red",
+      "cells": [
+        "源码转换 + erts_ycf_trap_driver",
+        "由 YCF_CONSUME_REDS(1) 按迭代扣费",
+        "堆分配栈帧装入 state_holder 魔术块",
+        "让出期间置 GC 关闭；禁写未展开宏返回"
+      ]
+    }
+  ],
+  "note": "来源：OTP 29.2 erl_bif_lists.c / erl_bif_re.c / external.c / erl_db_hash.c / utils.c 与 calc/11.py"
+}

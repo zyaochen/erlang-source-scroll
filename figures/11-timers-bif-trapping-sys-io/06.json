@@ -1,0 +1,31 @@
+{
+  "type": "state_machine",
+  "title": "enif_select 状态机：单次触发与安全关停",
+  "subtitle": "epoll/kqueue 结合 EPOLLONESHOT/EV_ONESHOT 消除惊群，ERL_NIF_SELECT_STOP 杜绝关后复用竞态",
+  "badge": "I/O 状态机",
+  "width": 1180,
+  "row_height": 176,
+  "states": [
+    {"id": "idle", "label": "UNSELECTED", "sub": "描述符未挂 pollset", "row": 0, "col": 0, "tone": "slate", "icon": "zzz"},
+    {"id": "armed", "label": "ARMED (ONESHOT)", "sub": "已注册 READ/WRITE/ERROR", "row": 0, "col": 1, "tone": "blue", "icon": "clock"},
+    {"id": "fired", "label": "EVENT FIRED", "sub": "内核自动撤防，发消息给 Pid", "row": 0, "col": 2, "tone": "green", "icon": "bolt"},
+    {"id": "sched_stop", "label": "STOP_SCHEDULED", "sub": "等待 poll 线程踢出 FD", "row": 1, "col": 1, "tone": "amber", "icon": "server"},
+    {"id": "closed", "label": "STOP_CALLED / CLOSED", "sub": "资源 stop 回调安全 close(fd)", "row": 1, "col": 2, "tone": "red", "icon": "crash"}
+  ],
+  "transitions": [
+    {"from": "idle", "to": "armed", "label": "EAGAIN -> enif_select(READ|WRITE)", "tone": "blue", "curve": -22},
+    {"from": "armed", "to": "fired", "label": "epoll_wait / kevent 就绪", "tone": "green", "curve": -22},
+    {"from": "fired", "to": "armed", "label": "业务重读 EAGAIN 再注册", "tone": "teal", "curve": 28},
+    {"from": "armed", "to": "idle", "label": "ERL_NIF_SELECT_CANCEL 撤防", "tone": "slate", "curve": 30},
+    {"from": "armed", "to": "sched_stop", "label": "SELECT_STOP (轮询中)", "tone": "amber", "curve": 22},
+    {"from": "sched_stop", "to": "closed", "label": "轮询线程确认移除后回调", "tone": "red", "curve": 18},
+    {"from": "idle", "to": "closed", "label": "未选中直接 STOP_CALLED", "tone": "red", "curve": -48}
+  ],
+  "guards_title": "并发关停不变量（erl_check_io.c:1278-1535 / CheckIO.md）",
+  "guards": [
+    "禁直接 close(fd)：必须先发 ERL_NIF_SELECT_STOP，仅当收到 STOP_CALLED 或延迟 stop 回调时才允许 close(fd)",
+    "防 FD 复用串号：若在 poll 线程尚未踢出旧 FD 前就 close，新 accept 复用的同号 FD 会错收旧连接事件",
+    "单次触发 ONESHOT：与 driver_select 持久订阅不同，enif_select 触发即失效，无多余重插开销；高频读可走调度器轮询集"
+  ],
+  "note": "来源：OTP 29.2 erl_check_io.c:1227-1535、erl_poll.c:773,957 与 CheckIO.md"
+}

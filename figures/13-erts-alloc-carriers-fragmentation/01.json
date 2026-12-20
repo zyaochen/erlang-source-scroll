@@ -1,0 +1,62 @@
+{
+  "type": "evolution_chain",
+  "title": "erts_alloc 演进：从全局锁到无锁载体迁移",
+  "subtitle": "每一步架构升级都直击多核锁争用、跨核碎片滞留或 OS 物理页回收痛点（OTP R9C–29.2）",
+  "badge": "演进链",
+  "width": 1240,
+  "cols": 4,
+  "steps": [
+    {
+      "era": "R9C–R11B",
+      "title": "按寿命分池单实例",
+      "problem": "通用 malloc 把进程堆、二进制与短寿块混放，碎片严重且统计缺失",
+      "breakthrough": "引入 alloc_util 框架与 eheap/binary/ets/ll 等专用分配器及 mseg 缓存",
+      "new_pain": "SMP 开启后每类分配器仅单个全局实例，多核高频争抢同一把分配锁",
+      "tone": "slate"
+    },
+    {
+      "era": "R13B–R15B",
+      "title": "每核实例与延迟释放",
+      "problem": "多核并发创建/销毁消息与堆块撞在分配器锁上，扩展性停滞",
+      "breakthrough": "每调度器独立无锁实例，跨核释放入无锁 DDQ 邮箱（ehb 提速 25%–45%）",
+      "new_pain": "负载向部分核集中时，空闲核囤积低利用率大 MBC 无法互借",
+      "tone": "amber"
+    },
+    {
+      "era": "R16B–OTP 17.4",
+      "title": "载体迁移与超级载体",
+      "problem": "跨核 MBC 无法流转导致波峰后 RSS 难降；OS mmap 数量过多性能退化",
+      "breakthrough": "推出无锁 Carrier Pool（aoffcbf）、pooled_tree 破坏簇及 +MMscs 超级载体",
+      "new_pain": "OTP 22 尝试合并为全局共享池反致长短寿块互混，碎片加剧",
+      "tone": "blue"
+    },
+    {
+      "era": "OTP 24–29.2",
+      "title": "分池回滚与精细页回收",
+      "problem": "全局池致跨类碎片；Linux 下 MADV_FREE 懒回收让容器 RSS 居高不下",
+      "breakthrough": "恢复每类独立池（+Mucp :）、64 位 16 KiB 超对齐、acful 与 OTP 28.1 +Mumadtn",
+      "new_pain": "高均衡堆负载下迁移仍可能放大 RSS，需配合 recon_alloc 与 instrument 调优",
+      "tone": "green"
+    }
+  ],
+  "branches": [
+    {
+      "title": "吞吐优先路线（默认 aoffcbf）",
+      "detail": "地址序选载体 + 载体内最佳适配，兼顾低树修改开销与跨核迁移复用",
+      "tone": "teal"
+    },
+    {
+      "title": "压低 RSS 路线（ageffcbf + 缩载体）",
+      "detail": "按载体年龄优先复用最老载体，联动收缩 lmbcs/sbct 与 acful/+Mumadtn 回收空页",
+      "tone": "purple"
+    }
+  ],
+  "sticky_notes": [
+    {
+      "title": "核心取舍",
+      "text": "OTP 29.2 默认 10 类 alloc_util 分配器启用分池迁移，64 位超对齐缩至 16 KiB，动态支持系统标志在线改 sbct（下限 4000 B）。",
+      "tone": "amber"
+    }
+  ],
+  "note": "来源：OTP 29.2 erl_alloc.c / CarrierMigration.md / SuperCarrier.md / DelayedDealloc.md / ERTS notes.html"
+}

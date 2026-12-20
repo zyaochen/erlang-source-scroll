@@ -1,0 +1,25 @@
+{
+  "type": "decision_tree",
+  "title": "线上内存碎片治理决策树：先辨真泄漏再调载体与策略",
+  "subtitle": "按 RSS 与 erlang:memory 差值、alloc 占比、载体利用率直方图逐层排雷，切忌盲目缩 lmbcs",
+  "badge": "诊断决策",
+  "width": 1240,
+  "nodes": [
+    {"id": "q1", "kind": "question", "label": "OS RSS 远大于 erlang:memory(total)（比值 > 1.5x）？"},
+    {"id": "o_leak", "kind": "recommend", "label": "非分配器碎片：优先查活对象与 GC", "detail": "用 recon:proc_count(memory) / bin_leak 查进程堆、Refc Binary、ETS 与 NIF 原生泄漏", "tone": "teal"},
+    {"id": "q2", "kind": "question", "label": "recon_alloc:fragmentation 显示 mbcs 利用率 < 60% 且主要在波峰后滞留？"},
+    {"id": "o_age", "kind": "recommend", "label": "改年龄序 + 联动收缩载体尺寸", "detail": "试点 +M<S>as ageffcbf 并同步按平均块大小缩 lmbcs 与 sbct；容器按需加 acful de + +Mumadtn true", "tone": "green"},
+    {"id": "q3", "kind": "question", "label": "持续均衡高负载（如 TLS 代理）下 eheap 载体随迁移反常放大？"},
+    {"id": "o_noacul", "kind": "recommend", "label": "针对性关闭该分配器载体弃用", "detail": "参考 EMQX #19599 灰度验证 +MHacul 0（或确认 +Mucp : 隔离），对照 RSS 与 P99", "tone": "blue"},
+    {"id": "warn_sbct", "kind": "antipattern", "label": "反模式：孤立压低 +MElmbcs 512 却保留默认 sbct=512 KiB", "detail": "接近阈值的块被迫挤进同等大小 MBC，利用率跌至 50% 触发 OOM（OTP #9521）", "tone": "red"}
+  ],
+  "edges": [
+    {"from": "q1", "to": "o_leak", "label": "否（RSS 贴近逻辑占用）", "tone": "teal"},
+    {"from": "q1", "to": "q2", "label": "是（载体空洞或外溢）", "tone": "blue"},
+    {"from": "q2", "to": "o_age", "label": "是（长短混杂 / 波峰钉死）", "tone": "green"},
+    {"from": "q2", "to": "q3", "label": "否（持续稳态偏高）", "tone": "amber"},
+    {"from": "q3", "to": "o_noacul", "label": "是（eheap 迁移放大）", "tone": "blue"},
+    {"from": "o_age", "to": "warn_sbct", "label": "高频踩坑", "tone": "red"}
+  ],
+  "note": "来源：Erlang in Anger、recon_alloc.erl、instrument.erl、OTP #9521 与 EMQX #19599"
+}

@@ -1,0 +1,30 @@
+{
+  "type": "spacetime",
+  "title": "跨核延迟释放时序：无锁尾插与线程进度推进安全边界",
+  "subtitle": "生产者与消费者分处不同调度器时，释放请求经缓存行隔离 DDQ 邮箱异步归还，消除跨核锁争用",
+  "badge": "释放时序",
+  "width": 1180,
+  "lane_height": 96,
+  "nodes": [
+    {"id": "sb", "label": "Sched B (释放方)", "role": "消费外部内存块", "tone": "amber", "icon": "bolt"},
+    {"id": "ddq", "label": "DDQ 邮箱 (2 行)", "role": "tail / head 隔离", "tone": "blue", "icon": "server"},
+    {"id": "tp", "label": "Thread Progress", "role": "托管纪元 + 双计数", "tone": "purple", "icon": "clock"},
+    {"id": "sa", "label": "Sched A (属主)", "role": "独占操作 Allctr_t", "tone": "green", "icon": "crown"}
+  ],
+  "events": [
+    {"node": "ddq", "t": 2.4, "kind": "dot", "label": "CAS 尾插（冲突分散）", "tone": "blue"},
+    {"node": "tp", "t": 5.3, "kind": "commit", "label": "纪元达成且旧 um_refc=0", "pos": "above", "tone": "purple"},
+    {"node": "sa", "t": 8.4, "kind": "commit", "label": "mbc_free + 检弃用阈值", "pos": "above", "tone": "green"}
+  ],
+  "messages": [
+    {"from": "sb", "to": "ddq", "t1": 0.8, "t2": 2.1, "label": "ABLK_TO_MBC 判异核 -> ddq_enqueue", "mono": true, "tone": "amber"},
+    {"from": "ddq", "to": "sa", "t1": 2.6, "t2": 3.5, "label": "空转非空时置 Aux Work 通知位", "tone": "blue"},
+    {"from": "sa", "to": "tp", "t1": 3.8, "t2": 4.9, "label": "erts_thr_progress_later + 翻非托管计数", "mono": true, "tone": "purple"},
+    {"from": "tp", "to": "ddq", "t1": 5.6, "t2": 6.5, "label": "推进 head.unref_end 释放安全段", "mono": true, "tone": "purple"},
+    {"from": "ddq", "to": "sa", "t1": 6.8, "t2": 8.1, "label": "批量出队：操作内 2 块 / Aux 20 块", "tone": "green"}
+  ],
+  "callouts": [
+    {"node": "sa", "t": 8.0, "text": "单向生产-消费达 5 万块/秒时，若属主 Aux 轮询受阻降至 1000 次/秒（吞吐 2 万/秒），10 秒即可积压 30 万块（293 MiB）。", "side": "bottom", "tone": "red"}
+  ],
+  "note": "来源：OTP 29.2 DelayedDealloc.md、erl_alloc_util.h:585-617、erl_alloc_util.c:73-74 & 2073-2160 与 calc/13.py"
+}

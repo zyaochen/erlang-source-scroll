@@ -1,0 +1,25 @@
+{
+  "type": "decision_tree",
+  "title": "定时与网络 I/O 选型树：按负载定接口与轮询",
+  "subtitle": "先判定时器归属与取消模式，再按协议形态在 inet_drv、socket NIF 与批量 mmsg 间收敛",
+  "badge": "工程选型",
+  "width": 1220,
+  "nodes": [
+    {"id": "q1", "kind": "question", "label": "任务类型是高并发定时器，还是高吞吐网络 I/O？"},
+    {"id": "q_tmr", "kind": "question", "label": "需要本节点单次/周期定时，且可能跨核高频取消？"},
+    {"id": "o_bif", "kind": "recommend", "label": "用 erlang:send_after/3 + 抖动 + 异步取消", "detail": "短定时 <5s 走每核预分配池；跨核取消加 [{async,true},{info,false}] 避开 erts_await_result", "tone": "green"},
+    {"id": "q_io", "kind": "question", "label": "是否需高 PPS UDP 批收发或极致低延迟 TCP？"},
+    {"id": "o_mmsg", "kind": "recommend", "label": "直用 socket NIF + recvmmsg/sendmmsg", "detail": "单核低延迟取 vlen<=64 留在普通核；超大突发用 256..1024 自动切 Dirty I/O", "tone": "blue"},
+    {"id": "o_tcp", "kind": "recommend", "label": "常规 TCP / TLS 用 gen_tcp + 调优 +IOt/+IOs", "detail": "高连接数增 +IOt 4 与 +IOp 2..4；遇内联轮询饥饿试 +IOs false；可选 inet_backend=socket", "tone": "teal"},
+    {"id": "warn_anti", "kind": "antipattern", "label": "反模式：十万连接同毫秒齐发定时 + 巨型 {otp,rcvbuf}", "detail": "同槽堆积触发百轮 bump 让出与 timerfd 热点，巨型 rcvbuf 遇旧版子二进制会放大内存百倍", "tone": "red"}
+  ],
+  "edges": [
+    {"from": "q1", "to": "q_tmr", "label": "定时器路径", "tone": "green"},
+    {"from": "q1", "to": "q_io", "label": "网络 I/O 路径", "tone": "blue"},
+    {"from": "q_tmr", "to": "o_bif", "label": "是（本地进程）", "tone": "green"},
+    {"from": "q_io", "to": "o_mmsg", "label": "是（Linux/BSD 批包）", "tone": "blue"},
+    {"from": "q_io", "to": "o_tcp", "label": "常规流式协议", "tone": "teal"},
+    {"from": "o_bif", "to": "warn_anti", "label": "典型踩坑", "tone": "red"}
+  ],
+  "note": "来源：OTP 29.2 erl_hl_timer.c、erl_check_io.c、prim_socket_nif.c、#6152 与 #10681"
+}

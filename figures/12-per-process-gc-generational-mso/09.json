@@ -1,0 +1,30 @@
+{
+  "type": "spacetime",
+  "title": "大堆全扫双倍峰值时序：后台卸载与熔断触发",
+  "subtitle": "5.4 示意算例：41.94 MiB 单分片 Fullsweep 瞬时扩至 81.30 MiB，纳入 96 MiB 堆外二进制即触发 128 MiB 熔断",
+  "badge": "算例时序",
+  "width": 1180,
+  "lane_height": 96,
+  "nodes": [
+    {"id": "norm", "label": "Normal Sched", "role": "普通调度器", "tone": "blue", "icon": "bolt"},
+    {"id": "dirty", "label": "Dirty CPU", "role": "大堆卸载池", "tone": "amber", "icon": "clock"},
+    {"id": "heap", "label": "Shard Heap", "role": "Old 32.8+Yng 9.2 MiB", "tone": "green", "icon": "server"},
+    {"id": "guard", "label": "max_heap_size", "role": "128 MiB (16.8M 词)", "tone": "red", "icon": "crown"}
+  ],
+  "events": [
+    {"node": "norm", "t": 1.4, "kind": "dot", "label": "估 4.70M 词 >= 128K", "tone": "amber"},
+    {"node": "dirty", "t": 3.8, "t2": 6.4, "kind": "gc_pause", "label": "Fullsweep 115.5 ms", "pos": "above", "tone": "purple"},
+    {"node": "guard", "t": 8.6, "kind": "crash", "label": "177.3 > 128 MiB 强杀", "tone": "red"}
+  ],
+  "messages": [
+    {"from": "norm", "to": "dirty", "t1": 1.6, "t2": 2.6, "label": "置 F_DIRTY_MAJOR_GC 弃堆让出", "tone": "amber"},
+    {"from": "dirty", "to": "guard", "t1": 2.9, "t2": 3.6, "label": "不含 Bin: 81.30 MiB <= 128 放行", "tone": "green"},
+    {"from": "dirty", "to": "heap", "t1": 3.8, "t2": 5.0, "label": "分配 39.35 MiB 新堆 -> 峰值 81.30 MiB", "tone": "blue"},
+    {"from": "heap", "to": "dirty", "t1": 5.5, "t2": 6.4, "label": "拷 3.85M 活词并释放旧双堆", "tone": "green", "dashed": true},
+    {"from": "dirty", "to": "guard", "t1": 7.4, "t2": 8.4, "label": "+hmaxib: 81.3+96=177.3 MiB", "tone": "red"}
+  ],
+  "callouts": [
+    {"node": "heap", "t": 5.2, "text": "8 个分片若齐步 Fullsweep，堆峰值从 335.6 MiB 跃至 650.4 MiB（含 Refc 达 1,418.4 MiB）。", "side": "bottom", "tone": "amber"}
+  ],
+  "note": "来源：calc/12.py 第 5.4 节示意算例（30 ns/词、64-bit 8 B/词、max_heap_size = 16,777,216 词）。"
+}

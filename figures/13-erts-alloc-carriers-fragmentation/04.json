@@ -1,0 +1,85 @@
+{
+  "type": "matrix_diff",
+  "title": "六类分配策略对照：速度、碎片与载体迁移的三难取舍",
+  "subtitle": "仅基于双层红黑树的 aoff* 与 ageff* 家族支持跨调度器载体迁移，单层树与分桶策略均关闭迁移",
+  "badge": "策略对照",
+  "width": 1280,
+  "name_col_width": 180,
+  "name_col_title": "策略缩写",
+  "columns": ["底层数据结构", "时间复杂度", "支持迁移", "抗碎片特征与适用场景"],
+  "rows": [
+    {
+      "name": "af (A Fit)",
+      "subtitle": "erl_afit_alloc.c",
+      "badge": "temp 专属",
+      "tone": "slate",
+      "cells": [
+        "单向/双向空闲链，只看首块",
+        "严格 O(1)",
+        "否（强制禁）",
+        "极快但碎片极大，仅限 temp_alloc 短暂缓存"
+      ]
+    },
+    {
+      "name": "gf (Good Fit)",
+      "subtitle": "erl_goodfit_alloc.c",
+      "badge": "分桶快路径",
+      "tone": "teal",
+      "cells": [
+        "四段分离空闲桶 + 位图索引",
+        "O(1)（搜索深度默认 3）",
+        "否",
+        "CPU 极省但碎片率高于最佳适配；常作低延迟备选"
+      ]
+    },
+    {
+      "name": "bf / aobf",
+      "subtitle": "erl_bestfit_alloc.c",
+      "badge": "全局红黑树",
+      "tone": "amber",
+      "cells": [
+        "实例级单棵红黑树（按尺寸/地址）",
+        "O(log n)",
+        "否",
+        "紧致度高（literal 用 aobf），单载体撤树代价高"
+      ]
+    },
+    {
+      "name": "aoff",
+      "subtitle": "erl_ao_firstfit_alloc.c",
+      "badge": "双层地址序",
+      "tone": "blue",
+      "cells": [
+        "载体树 + 每载体块树（均地址序）",
+        "O(log C + log B)",
+        "是",
+        "支持 O(log C) 整载体摘除迁移，易留下低地址小空洞"
+      ]
+    },
+    {
+      "name": "aoffcbf",
+      "subtitle": "OTP 29.2 默认主力",
+      "badge": "默认均衡",
+      "tone": "green",
+      "cells": [
+        "载体地址序 + 载体内尺寸最佳适配",
+        "O(log C + log B)",
+        "是",
+        "同尺寸挂链表减少树旋转，在速度、迁移与碎片间默认均衡"
+      ]
+    },
+    {
+      "name": "ageffcbf",
+      "subtitle": "RabbitMQ 默认",
+      "badge": "压低 RSS",
+      "tone": "purple",
+      "cells": [
+        "载体创建时间序 + 载体内最佳适配",
+        "O(log C + log B)",
+        "是",
+        "把长寿块集中进最老载体，年轻载体空后更易整块归还 OS"
+      ]
+    }
+  ],
+  "note": "来源：OTP 29.2 erl_alloc.c:573-603 & 1324-1384、erl_ao_firstfit_alloc.c 与 RabbitMQ PR #1604"
+}

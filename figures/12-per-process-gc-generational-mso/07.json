@@ -1,0 +1,73 @@
+{
+  "type": "matrix_diff",
+  "title": "五种 BEAM 回收治理机制对照：停顿、峰值与代价",
+  "subtitle": "从常规 Minor GC 到强制熔断，每类机制在停顿边界、内存膨胀与适用进程上各司其职",
+  "badge": "机制对照",
+  "width": 1200,
+  "name_col_width": 185,
+  "name_col_title": "回收 / 治理机制",
+  "columns": ["扫描范围与触发条件", "瞬时峰值内存", "停顿与调度隔离", "典型生产适用面"],
+  "rows": [
+    {
+      "name": "Minor GC",
+      "subtitle": "常规年轻代",
+      "badge": "高频低抖动",
+      "tone": "green",
+      "cells": [
+        "仅扫 Young+mbuf，活过一轮晋升 Old",
+        "仅额外分配新 Young，约 1.12x 堆高",
+        "32 KiB 活数据约 0.12 ms，留普通核",
+        "绝大多数短请求与高频状态流转进程"
+      ]
+    },
+    {
+      "name": "Fullsweep",
+      "subtitle": "全堆合并回收",
+      "badge": "释放老年代",
+      "tone": "blue",
+      "cells": [
+        "Young+Old 合并；Old 满或达 65535 触发",
+        "双空间瞬时达 1.94x–2.07x 既有堆",
+        "16 MiB 活数据约 62.9 ms (30 ns/词)",
+        "清老年代死项与滞留 Refc Binary"
+      ]
+    },
+    {
+      "name": "Dirty GC",
+      "subtitle": "大堆后台卸载",
+      "badge": "护普通调度器",
+      "tone": "amber",
+      "cells": [
+        "估算 >= 131,072 词 (1 MiB) 自动切出",
+        "同 Minor/Major，外加临时弃堆碎片",
+        "迁入 Dirty CPU 池，不卡普通核心跳",
+        "偶发大状态进程，防单点阻塞同核队列"
+      ]
+    },
+    {
+      "name": "Hibernate",
+      "subtitle": "紧缩休眠瘦身",
+      "badge": "省 10x+ 内存",
+      "tone": "purple",
+      "cells": [
+        "主动调用，全堆紧缩至精确存活词数",
+        "经 TMP_HEAP 中转后释放全部余量",
+        "超 128K 词走 Dirty；唤醒首分配即扩容",
+        "长连接空窗期（TLS/WebSocket/会话）"
+      ]
+    },
+    {
+      "name": "max_heap_size",
+      "subtitle": "进程级 OOM 熔断",
+      "badge": "防整机雪崩",
+      "tone": "red",
+      "cells": [
+        "分配新堆前按双空间总词数预检超限",
+        "返回 -2 直接 killed，免除巨额新分配",
+        "零拷贝立即终止，+hmaxib 纳堆外 Bin",
+        "隔离失控请求/解析器，配合监督树重启"
+      ]
+    }
+  ],
+  "note": "来源：OTP 29.2 erl_gc.c、erl_gc.h 与 calc/12.py（30 ns/词拷贝模型、64-bit 8 B/词口径）。"
+}

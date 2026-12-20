@@ -1,0 +1,70 @@
+{
+  "type": "log_tape",
+  "title": "64 位块头与载体剖面：超对齐压缩八字节开销",
+  "subtitle": "23 位超对齐偏移让已分配块 O(1) 反算所属 MBC；sbct 与 lmbcs 错配会令小 MBC 利用率跌至 50.8%",
+  "badge": "内存剖面",
+  "width": 1200,
+  "panels": [
+    {
+      "label": "(a) 64 位已分配 MBC 块头 bhdr（仅 8 B）与 ABLK_TO_MBC 零指针反算布局",
+      "replicas": [
+        {
+          "label": "bhdr 64-bit",
+          "role": "单字编码全部元数据",
+          "icon": "bolt",
+          "tone": "blue",
+          "commit_idx": 4,
+          "entries": [
+            {"idx": 1, "term": 63, "cmd": "bit 63: ATAG", "state": "committed"},
+            {"idx": 2, "term": 40, "cmd": "62..40: 23b 偏移", "state": "committed"},
+            {"idx": 3, "term": 3, "cmd": "39..3: 块尺寸", "state": "committed"},
+            {"idx": 4, "term": 0, "cmd": "2..0: F/PF/LAST", "state": "committed"}
+          ]
+        },
+        {
+          "label": "16 KiB 超对齐",
+          "role": "ARCH_64 2^14 B",
+          "icon": "server",
+          "tone": "green",
+          "commit_idx": 3,
+          "entries": [
+            {"idx": 1, "term": 0, "cmd": "Carrier_t 头部", "state": "committed"},
+            {"idx": 2, "term": 1, "cmd": "Block_t(8B)+数据", "state": "committed"},
+            {"idx": 3, "term": 2, "cmd": "FreeBlk+Footer", "state": "pending"}
+          ]
+        }
+      ],
+      "callout": "ABLK_TO_MBC = FLOOR(B, 16 KiB) - (offset << 14)，最大覆盖 128 GiB 载体；百万活块省 7.63 MiB 头部内存"
+    },
+    {
+      "label": "(b) 260 KiB 块遭遇 lmbcs=512 KiB 与 sbct=512 KiB 错配 vs 下调 sbct=256 KiB 切入 SBC",
+      "replicas": [
+        {
+          "label": "错配 MBC (512K)",
+          "role": "sbct=512K 强塞小 MBC",
+          "icon": "crash",
+          "tone": "red",
+          "commit_idx": 1,
+          "entries": [
+            {"idx": 1, "term": 0, "cmd": "Header 16 KiB", "state": "pending"},
+            {"idx": 2, "term": 1, "cmd": "活块 260 KiB", "state": "committed"},
+            {"idx": 3, "term": 2, "cmd": "死空洞 236 KiB", "state": "conflict"}
+          ]
+        },
+        {
+          "label": "联动 SBC (264K)",
+          "role": "sbct=256K 直出单块",
+          "icon": "crown",
+          "tone": "green",
+          "commit_idx": 2,
+          "entries": [
+            {"idx": 1, "term": 0, "cmd": "SBC 头 4 KiB", "state": "pending"},
+            {"idx": 2, "term": 1, "cmd": "活块 260 KiB", "state": "committed"}
+          ]
+        }
+      ],
+      "callout": "512 KiB MBC 仅塞得下 1 个 260 KiB 块，利用率跌至 50.8%（每载体浪费 252 KiB）；同步降 sbct 至 256 KiB 后切入 SBC 达 98.5%"
+    }
+  ],
+  "note": "来源：OTP 29.2 erl_alloc_util.h:323-443、erl_mmap.h:29-34、OTP Issue #9521 与 calc/13.py"
+}

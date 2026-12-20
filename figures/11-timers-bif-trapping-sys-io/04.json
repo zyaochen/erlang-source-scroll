@@ -1,0 +1,30 @@
+{
+  "type": "spacetime",
+  "title": "BIF_TRAP 让出时序：魔术二进制跨片续跑",
+  "subtitle": "耗尽 fcalls 后写 beam_bif_export_trap 与 X 寄存器返回 THE_NON_VALUE，异常退出由析构器自动释放",
+  "badge": "让出时序",
+  "width": 1180,
+  "lane_height": 96,
+  "nodes": [
+    {"id": "proc", "label": "Erlang 进程", "role": "发起长耗时 BIF", "tone": "blue", "icon": "server"},
+    {"id": "bif", "label": "C BIF 函数", "role": "按步扣减 fcalls", "tone": "amber", "icon": "bolt"},
+    {"id": "mbin", "label": "Magic Binary", "role": "堆外 C 状态 + dtor", "tone": "purple", "icon": "crown"},
+    {"id": "sched", "label": "erts_schedule()", "role": "让出排尾再切入", "tone": "green", "icon": "clock"}
+  ],
+  "events": [
+    {"node": "bif", "t": 3.0, "kind": "dot", "label": "BUMP_REDS 耗尽", "tone": "red"},
+    {"node": "sched", "t": 5.5, "kind": "commit", "label": "切换执行其他进程", "pos": "above", "tone": "green"},
+    {"node": "mbin", "t": 8.6, "kind": "dot", "label": "完成释放 / 被杀调 dtor", "tone": "purple"}
+  ],
+  "messages": [
+    {"from": "proc", "to": "bif", "t1": 0.6, "t2": 1.6, "label": "re:run / binary_to_term (4000 reds)", "mono": true, "tone": "blue"},
+    {"from": "bif", "to": "mbin", "t1": 3.1, "t2": 3.9, "label": "封存游标与 C 缓冲挂入 MSO(p)", "tone": "purple"},
+    {"from": "bif", "to": "sched", "t1": 4.1, "t2": 4.9, "label": "BIF_TRAP: i=beam_bif_export_trap, reg[0]=mref", "mono": true, "tone": "red"},
+    {"from": "sched", "to": "bif", "t1": 6.4, "t2": 7.3, "label": "下片自动跳转 trap_export 续跑", "mono": true, "tone": "green"},
+    {"from": "bif", "to": "proc", "t1": 7.9, "t2": 9.1, "label": "BIF_RET(res) 返回最终 Erlang 项", "mono": true, "tone": "teal"}
+  ],
+  "callouts": [
+    {"node": "mbin", "t": 5.8, "text": "无状态 BIF（如 lists:reverse/2）直接把 (list, tail) 放进 reg[0..1]，无需魔术二进制；带堆外缓冲者必须绑定析构函数防进程被 kill 时泄漏。", "side": "bottom", "tone": "amber"}
+  ],
+  "note": "来源：OTP 29.2 bif.h:319-435、erl_bif_lists.c:1148-1244、erl_bif_re.c:1730-1748"
+}

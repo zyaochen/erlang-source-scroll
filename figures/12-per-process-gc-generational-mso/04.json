@@ -1,0 +1,32 @@
+{
+  "type": "spacetime",
+  "title": "双代晋升与全堆回收时序：高水位分流到合并清扫",
+  "subtitle": "活过一次 Minor GC 的对象落于 high_water 下方，下次晋升 Old Heap，满载或超限合并 Fullsweep",
+  "badge": "分代时序",
+  "width": 1160,
+  "lane_height": 96,
+  "nodes": [
+    {"id": "mut", "label": "Erlang 进程", "role": "分配器与根集", "tone": "blue", "icon": "bolt"},
+    {"id": "yng", "label": "Young Heap", "role": "新对象 + high_water", "tone": "green", "icon": "server"},
+    {"id": "old", "label": "Old Heap", "role": "长寿对象(领先一阶)", "tone": "amber", "icon": "crown"},
+    {"id": "mso", "label": "MSO / Alloc", "role": "堆外清单与块回收", "tone": "purple", "icon": "clock"}
+  ],
+  "events": [
+    {"node": "yng", "t": 2.4, "kind": "dot", "label": "设 high_water=htop", "tone": "green"},
+    {"node": "old", "t": 5.3, "kind": "dot", "label": "懒创建 Old Heap", "tone": "amber"},
+    {"node": "old", "t": 8.0, "kind": "dot", "label": "Old 满或 gen_gcs 达限", "tone": "red"}
+  ],
+  "messages": [
+    {"from": "mut", "to": "yng", "t1": 0.6, "t2": 1.6, "label": "test_heap 触顶触发 Minor #1", "tone": "blue"},
+    {"from": "yng", "to": "mso", "t1": 1.8, "t2": 2.6, "label": "sweep_off_heap(0) 释放年轻死项", "tone": "purple"},
+    {"from": "mut", "to": "yng", "t1": 3.5, "t2": 4.4, "label": "Minor #2 扫描 mature 区", "tone": "blue"},
+    {"from": "yng", "to": "old", "t1": 4.6, "t2": 5.6, "label": "below high_water -> 晋升 Old", "tone": "amber"},
+    {"from": "old", "to": "yng", "t1": 5.9, "t2": 6.8, "label": "补扫新晋升段确保无 Old->Young", "tone": "green", "dashed": true},
+    {"from": "yng", "to": "old", "t1": 8.2, "t2": 9.1, "label": "Fullsweep 合并拷入统一新 Young", "tone": "red"},
+    {"from": "old", "to": "mso", "t1": 9.3, "t2": 10.1, "label": "整块释放 Old + 全链 MSO 清扫", "tone": "purple"}
+  ],
+  "callouts": [
+    {"node": "old", "t": 7.2, "text": "gen_gcs 归零且 OLD_HEAP 置 NULL，直到下一次成熟对象再次触发懒创建。", "side": "bottom", "tone": "green"}
+  ],
+  "note": "来源：OTP 29.2 erts/emulator/beam/erl_gc.c minor_collection()、do_minor() 与 major_collection()。"
+}

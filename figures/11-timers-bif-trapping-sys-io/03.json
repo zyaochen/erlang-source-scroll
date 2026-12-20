@@ -1,0 +1,39 @@
+{
+  "type": "quorum_ring",
+  "mode": "quorum",
+  "title": "跨调度器定时器协作：本地红黑树与无锁取消队列分工",
+  "subtitle": "TRef 编码归属调度器 ID，同核直删 O(log N)，跨核分流至无锁 MPSC 队列或异步 Aux 请求",
+  "badge": "定时器协作",
+  "width": 1200,
+  "body_height": 470,
+  "nodes": [
+    {"id": "s1", "label": "归属调度器 S1", "tag": "btm_tree + time_tree", "angle": -90, "tone": "blue", "icon": "crown"},
+    {"id": "cq", "label": "canceled_queue", "tag": "缓存行对齐 MPSC", "angle": -18, "tone": "green", "icon": "bolt"},
+    {"id": "s2", "label": "调用调度器 S2", "tag": "cancel_timer/2", "angle": 54, "tone": "amber", "icon": "server"},
+    {"id": "proc", "label": "目标进程 PCB", "tag": "proc->bif_timers", "angle": 126, "tone": "teal", "icon": "clock"},
+    {"id": "aux", "label": "S1 Aux Work", "tag": "每次清理 <= 100", "angle": 198, "tone": "purple", "icon": "server"}
+  ],
+  "groups": [
+    {"label": "S1 独占写入域（无锁）", "members": ["s1", "aux"], "tone": "blue"},
+    {"label": "跨核无锁交互路径", "members": ["s2", "cq"], "tone": "green"}
+  ],
+  "edges": [
+    {"from": "s2", "to": "proc", "label": "路径 1：自取消查 proc->bif_timers", "tone": "teal", "curve": 18},
+    {"from": "s2", "to": "cq", "label": "CAS CANCELED 后入无锁取消队", "tone": "green", "curve": -16},
+    {"from": "cq", "to": "aux", "label": "通知 S1 经 Thread Progress 回收", "tone": "purple", "dashed": true, "curve": 20},
+    {"from": "s2", "to": "s1", "label": "路径 2：非目标进程发 ErtsBifTimerRequest", "tone": "amber", "dashed": true, "curve": -22}
+  ],
+  "side_notes": [
+    {
+      "title": "短定时预分配快路径",
+      "text": "超时 < 5,000 ms (ERTS_BIF_TIMER_SHORT_TIME) 优先取每核 100 槽 bif_timer_pre 预分配池，减少通用分配器开销。",
+      "tone": "blue"
+    },
+    {
+      "title": "同步跨核取消陷阱",
+      "text": "默认 sync 取消远端非自属定时器会 trap 到 erts_await_result 等待回信；高频取消应加 [{async, true}, {info, false}]。",
+      "tone": "amber"
+    }
+  ],
+  "note": "来源：OTP 29.2 erl_hl_timer.c:95,240-316,1752-2339 与 PR #4932"
+}

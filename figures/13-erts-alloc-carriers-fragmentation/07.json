@@ -1,0 +1,69 @@
+{
+  "type": "log_tape",
+  "title": "超级载体相向生长剖面：超对齐块与单块分离防空洞",
+  "subtitle": "+MMscs 预留连续地址空间自实现 mmap；sa（MBC）自底向上与 sua（SBC）自顶向下相向推进",
+  "badge": "超级载体",
+  "width": 1200,
+  "panels": [
+    {
+      "label": "(a) +MMscs 16384（16 GiB）超级载体内部三段分区与独立 4 MiB 空闲描述符区",
+      "replicas": [
+        {
+          "label": "sa -> 中间空闲 <- sua",
+          "role": "低地址 MBC / 高地址 SBC",
+          "icon": "server",
+          "tone": "blue",
+          "commit_idx": 3,
+          "entries": [
+            {"idx": 1, "term": 0, "cmd": "sa: MBC 11.0 GiB", "state": "committed"},
+            {"idx": 2, "term": 1, "cmd": "未分配缝隙 2.0 GiB", "state": "pending"},
+            {"idx": 3, "term": 2, "cmd": "sua: SBC 3.0 GiB", "state": "committed"}
+          ]
+        },
+        {
+          "label": "四棵红黑树索引",
+          "role": "+MMscrfsd=65536 (4 MiB)",
+          "icon": "bolt",
+          "tone": "green",
+          "commit_idx": 2,
+          "entries": [
+            {"idx": 1, "term": 0, "cmd": "sa: stree + atree", "state": "committed"},
+            {"idx": 2, "term": 1, "cmd": "sua: stree + atree", "state": "committed"}
+          ]
+        }
+      ],
+      "callout": "sa 严格 16 KiB 超对齐、sua 仅 4 KiB 页对齐，分向生长免对齐填充空洞；元数据独立存放不占业务页"
+    },
+    {
+      "label": "(b) mseg_alloc 每核段缓存与三种超级载体运行模式（+MMscrpm / +MMsco / +MIscs）",
+      "replicas": [
+        {
+          "label": "mseg 段缓存",
+          "role": "2^k 桶，mcs 默认 10",
+          "icon": "clock",
+          "tone": "teal",
+          "commit_idx": 3,
+          "entries": [
+            {"idx": 1, "term": 18, "cmd": "256K / 512K 桶", "state": "committed"},
+            {"idx": 2, "term": 20, "cmd": "1M / 2M / 4M 桶", "state": "committed"},
+            {"idx": 3, "term": 22, "cmd": "amcbf=4M rmcbf=20%", "state": "pending"}
+          ]
+        },
+        {
+          "label": "预留与硬限开关",
+          "role": "影响 RSS 与 OOM 边界",
+          "icon": "crash",
+          "tone": "amber",
+          "commit_idx": 2,
+          "entries": [
+            {"idx": 1, "term": 1, "cmd": "scrpm=true 预占物理", "state": "committed"},
+            {"idx": 2, "term": 2, "cmd": "sco=true 满即 OOM", "state": "conflict"},
+            {"idx": 3, "term": 3, "cmd": "MIscs 默认 1 GiB 虚拟", "state": "pending"}
+          ]
+        }
+      ],
+      "callout": "RabbitMQ 将 +MMmcs 提到 30 降 mmap 抖动；literal_alloc 默认 1 GiB 虚拟上限超限直崩（OTP #7542）"
+    }
+  ],
+  "note": "来源：OTP 29.2 SuperCarrier.md、erl_mmap.h:96-103、erl_mseg.h:69-78、OTP #7542 与 calc/13.py"
+}

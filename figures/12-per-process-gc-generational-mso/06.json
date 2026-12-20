@@ -1,0 +1,56 @@
+{
+  "type": "log_tape",
+  "title": "MSO 堆外清单清扫：按代龄早停跳过老年代节点",
+  "subtitle": "MSO(p).first 按头插逆序排列，Minor GC 遇到首个老年代节点立即 break，wrt_bins 则全链收缩",
+  "badge": "MSO 剖面",
+  "width": 1240,
+  "panels": [
+    {
+      "label": "(a) Minor GC 清扫 MSO(p).first：新代段核查 Move Marker，触及 Old Heap 边界即早停",
+      "replicas": [
+        {
+          "label": "MSO(p) 新代段",
+          "role": "逐项验 IS_MOVED_BOXED",
+          "icon": "bolt",
+          "tone": "blue",
+          "commit_idx": 3,
+          "entries": [
+            {"idx": 1, "term": 2, "cmd": "BinRef#1 已搬保留", "state": "committed"},
+            {"idx": 2, "term": 2, "cmd": "BinRef#2 未搬释放", "state": "conflict"},
+            {"idx": 3, "term": 2, "cmd": "ExtPid#3 晋升Old", "state": "committed"}
+          ]
+        },
+        {
+          "label": "MSO(p) 老年代段",
+          "role": "ErtsInArea(Old)->break",
+          "icon": "crown",
+          "tone": "amber",
+          "commit_idx": 1,
+          "entries": [
+            {"idx": 1, "term": 1, "cmd": "BinRef#4 早停跳过", "state": "uncommitted"},
+            {"idx": 2, "term": 1, "cmd": "MRef#5 待Major扫", "state": "uncommitted"},
+            {"idx": 3, "term": 1, "cmd": "BinRef#6 滞留Old", "state": "uncommitted"}
+          ]
+        }
+      ]
+    },
+    {
+      "label": "(b) p->wrt_bins 可写二进制独立链表：Minor GC 仍全链巡检并按 20%/10%/0% 余量收缩尾空间",
+      "replicas": [
+        {
+          "label": "wrt_bins 链表",
+          "role": "无视代龄全程遍历",
+          "icon": "server",
+          "tone": "green",
+          "commit_idx": 3,
+          "entries": [
+            {"idx": 1, "term": 2, "cmd": "活跃写者 清标保容", "state": "committed"},
+            {"idx": 2, "term": 2, "cmd": "非活跃<=1 留20%", "state": "committed"},
+            {"idx": 3, "term": 1, "cmd": "失可写 转回MSO", "state": "committed"}
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "来源：OTP 29.2 erl_gc.c:3004-3298 sweep_off_heap()；BinRef 占 3 词 (erl_bits.h:135)，非活跃可写阈值 1/10 (erl_gc.c:48-51)。"
+}

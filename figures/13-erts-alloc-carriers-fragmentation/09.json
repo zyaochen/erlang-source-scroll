@@ -1,0 +1,61 @@
+{
+  "type": "matrix_diff",
+  "title": "波峰回落后四组参数对照：缩载体加年龄序压低内存放大",
+  "subtitle": "示意算例：8 核节点波峰 4,800 MiB（85.0%）回落至 1,600 MiB 活数据（400 MiB 长寿 + 1,200 MiB 短寿）",
+  "badge": "算例对照",
+  "width": 1240,
+  "name_col_width": 205,
+  "name_col_title": "配置方案",
+  "columns": ["驻留载体 / RSS", "有效利用率", "RSS 放大倍数", "机制说明与代价"],
+  "rows": [
+    {
+      "name": "基线（lmbcs=5 MiB）",
+      "subtitle": "acul=0，无页回收",
+      "badge": "3.00x 膨胀",
+      "tone": "red",
+      "cells": [
+        "960 载体 / 4,800 MiB (4.69 GiB)",
+        "33.3%",
+        "3.00x",
+        "每 5 MiB 载体均含 8.53 个长寿块，空载体概率仅 0.02%"
+      ]
+    },
+    {
+      "name": "+acful=40% +Mumadtn",
+      "subtitle": "保持 5 MiB 大载体",
+      "badge": "页级回收",
+      "tone": "amber",
+      "cells": [
+        "RSS 3,168 MiB (3.09 GiB)",
+        "50.5%",
+        "1.98x",
+        "480 池内载体经 MADV_DONTNEED 交还 1,632 MiB；再写触缺页"
+      ]
+    },
+    {
+      "name": "缩载体（均匀分布）",
+      "subtitle": "lmbcs=1 MiB, sbct=256K",
+      "badge": "小粒度拆分",
+      "tone": "blue",
+      "cells": [
+        "3,929 载体 / 3,929 MiB (3.84 GiB)",
+        "40.7%",
+        "2.46x",
+        "均值降至 1.71 长寿块/载体，自然清空 871 个（18.15%）"
+      ]
+    },
+    {
+      "name": "缩载体 + ageffcbf",
+      "subtitle": "lmbcs=1M, sbct=256K",
+      "badge": "综合最优",
+      "tone": "green",
+      "cells": [
+        "2,584 载体 / 2,584 MiB (2.52 GiB)",
+        "61.9%",
+        "1.61x",
+        "长寿块聚集进最老 2,000 载体，年轻载体清空 2,216 个（79.1%）"
+      ]
+    }
+  ],
+  "note": "来源：calc/13.py 泊松清空与年龄序聚集模型（示意算例，非真实线上测量）"
+}
