@@ -1,0 +1,21 @@
+{
+  "title": "Erlang 源码长卷",
+  "repo": "erlang-source-scroll",
+  "github_user": "zyaochen",
+  "author": "chenziyao",
+  "description": "Erlang 源码长卷：BEAM 虚拟机、BeamAsm JIT、软实时抢占调度、每进程 GC、ETS、监督树与分布网的 22 篇手绘演进读本",
+  "prefix": "ERL",
+  "stages": [
+    "值、进程与邮箱",
+    "编译与 BeamAsm JIT",
+    "调度、抢占与外部边界",
+    "并发存储与内存回收",
+    "OTP 容错与热代码演化",
+    "分布式集群与生产诊断"
+  ],
+  "min_chars": 20000,
+  "max_chars": 48000,
+  "min_figs": 8,
+  "min_refs": 15,
+  "min_runbook_items": 8
+}
