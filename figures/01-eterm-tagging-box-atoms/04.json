@@ -1,0 +1,81 @@
+{
+  "type": "log_tape",
+  "title": "Boxed 对象布局：透明头递归扫描，Thing 整块跳过",
+  "subtitle": "GC 与复制器仅凭 Header 4-bit Subtag 即可判别后续词是 Eterm 还是原始二进制数据",
+  "badge": "堆内存剖面",
+  "width": 1260,
+  "panels": [
+    {
+      "label": "(a) 透明头（header_is_transparent）：0000 ARITYVAL 与 OTP 29 0111 RECORD，GC 逐词扫描元素",
+      "replicas": [
+        {
+          "label": "Tuple {ok, 42}",
+          "role": "0000 ARITYVAL (arity=2)",
+          "icon": "server",
+          "tone": "blue",
+          "commit_idx": 3,
+          "entries": [
+            {"idx": 1, "term": 0, "cmd": "Hdr: 2 | 0000", "state": "committed"},
+            {"idx": 2, "term": 1, "cmd": "Atom ok", "state": "committed"},
+            {"idx": 3, "term": 2, "cmd": "Small 42", "state": "committed"}
+          ]
+        },
+        {
+          "label": "Native Record",
+          "role": "0111 RECORD (OTP 29 EEP 79)",
+          "icon": "crown",
+          "tone": "green",
+          "commit_idx": 3,
+          "entries": [
+            {"idx": 1, "term": 0, "cmd": "Hdr: sz|0111", "state": "committed"},
+            {"idx": 2, "term": 1, "cmd": "Def Ptr", "state": "committed"},
+            {"idx": 3, "term": 2, "cmd": "Field[1..N]", "state": "committed"}
+          ]
+        }
+      ],
+      "callout": "空元组 {} 不在进程堆分配，全局共享 ERTS_GLOBAL_LIT_EMPTY_TUPLE，避免单字头越界访问"
+    },
+    {
+      "label": "(b) 不透明 Thing 头（header_is_thing）：GC 按 arityval 整块搬运并跃过，不解引用内部原始位",
+      "replicas": [
+        {
+          "label": "Bignum (128-bit)",
+          "role": "0010 POS / 0011 NEG",
+          "icon": "bolt",
+          "tone": "amber",
+          "commit_idx": 3,
+          "entries": [
+            {"idx": 1, "term": 0, "cmd": "Hdr: 2 | 001s", "state": "committed"},
+            {"idx": 2, "term": 1, "cmd": "u64 low", "state": "pending"},
+            {"idx": 3, "term": 2, "cmd": "u64 high", "state": "pending"}
+          ]
+        },
+        {
+          "label": "Float (64-bit)",
+          "role": "0110 FLONUM (2 words)",
+          "icon": "clock",
+          "tone": "teal",
+          "commit_idx": 2,
+          "entries": [
+            {"idx": 1, "term": 0, "cmd": "Hdr: 1 | 0110", "state": "committed"},
+            {"idx": 2, "term": 1, "cmd": "f64 IEEE754", "state": "pending"}
+          ]
+        },
+        {
+          "label": "Ordinary/Magic Ref",
+          "role": "0100 REF (同为 3 words)",
+          "icon": "server",
+          "tone": "purple",
+          "commit_idx": 3,
+          "entries": [
+            {"idx": 1, "term": 0, "cmd": "Hdr: 2 | 0100", "state": "committed"},
+            {"idx": 2, "term": 1, "cmd": "D0|0xfff / mb*", "state": "conflict"},
+            {"idx": 3, "term": 2, "cmd": "D2|D1 / next*", "state": "pending"}
+          ]
+        }
+      ],
+      "callout": "小端 64 位下 Ordinary Ref 把 0xffffffff 叠在指针低 32 位；对齐指针低位必为 0，单次比较即可分辨 Magic Ref"
+    }
+  ],
+  "note": "来源：OTP 29.2 erl_term.h:93-176 & 451-546 & 792-870、erl_term.c 与 calc/01.py"
+}

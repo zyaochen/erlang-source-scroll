@@ -1,0 +1,29 @@
+{
+  "type": "state_machine",
+  "title": "整数与标识符形态跃迁：跨过 59 位或跨节点立即触发装箱",
+  "subtitle": "BEAM 在算术结果归一化与跨节点解码边界自动在立即数、Boxed 堆对象与 system_limit 间转换",
+  "badge": "形态跃迁",
+  "width": 1180,
+  "row_height": 176,
+  "states": [
+    {"id": "small", "label": "Small Int (60-bit)", "sub": "0 堆词，[-2^59, 2^59-1]", "row": 0, "col": 0, "tone": "green", "icon": "bolt"},
+    {"id": "big", "label": "Bignum (Boxed)", "sub": "1+ceil(bits/64) 堆词", "row": 0, "col": 1, "tone": "amber", "icon": "server"},
+    {"id": "limit", "label": "system_limit 异常", "sub": "超 65,535 词 (512 KiB)", "row": 0, "col": 2, "tone": "red", "icon": "crash"},
+    {"id": "lpid", "label": "Local PID (Immed1)", "sub": "1 词，28b num + 32b ser", "row": 1, "col": 0, "tone": "blue", "icon": "crown"},
+    {"id": "epid", "label": "External PID (Boxed)", "sub": "4 词 ExternalThing + MSO", "row": 1, "col": 1, "tone": "purple", "icon": "server"}
+  ],
+  "transitions": [
+    {"from": "small", "to": "big", "label": "IS_SSMALL 为假（>=2^59）", "tone": "amber", "curve": -22},
+    {"from": "big", "to": "small", "label": "运算结果缩回 60 位自动归一化", "tone": "green", "curve": 28},
+    {"from": "big", "to": "limit", "label": "arity > BIG_ARITY_MAX (65,535)", "tone": "red", "curve": -20},
+    {"from": "lpid", "to": "epid", "label": "经分布网发往远端节点解码", "tone": "purple", "curve": -22},
+    {"from": "epid", "to": "lpid", "label": "消息传回原属本节点还原", "tone": "blue", "curve": 28}
+  ],
+  "guards_title": "规范化不变量（erl_term.h / big.h / big.c）",
+  "guards": [
+    "整数唯一规范表示：任何落在 [-2^59, 2^59-1] 的值绝不允许以 Bignum 驻留堆上，确保 == 与哈希口径唯一",
+    "无堆溢出回落：64 位雪花 ID 或纳秒时间戳一旦超 5.76e17 即升格为 2 词 Bignum，1M 元素元组体积翻 3.00 倍",
+    "ExternalThing 生命周期：跨节点 PID/Port 持 ErlNode 引用并挂入 MSO，待进程 GC 回收时释放节点表条目"
+  ],
+  "note": "来源：OTP 29.2 erl_term.h:261-285 & 451-476 & 1137-1180、big.h:75-128 与 calc/01.py"
+}

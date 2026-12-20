@@ -1,0 +1,84 @@
+{
+  "type": "log_tape",
+  "title": "List 共享尾链与 Tuple 扁平数组决定读写拷贝边界",
+  "subtitle": "2 词 Cons Cell 支持 O(1) 头插共享，Tuple 连续词数组支持 O(1) 随机读但更新全拷贝",
+  "badge": "内存剖面",
+  "width": 1160,
+  "panels": [
+    {
+      "label": "(a) List（TAG_PRIMARY_LIST 0x1）：每元素 2 词（16 B），头插 [0 | L1] 零拷贝复用尾链",
+      "replicas": [
+        {
+          "label": "L1 = [1, 2, 3]",
+          "role": "6 词（48 B）",
+          "icon": "server",
+          "tone": "blue",
+          "commit_idx": 3,
+          "entries": [
+            {"idx": 1, "term": 1, "cmd": "CAR=1 | CDR->#2", "state": "committed"},
+            {"idx": 2, "term": 1, "cmd": "CAR=2 | CDR->#3", "state": "committed"},
+            {"idx": 3, "term": 1, "cmd": "CAR=3 | CDR=NIL", "state": "committed"}
+          ]
+        },
+        {
+          "label": "L2 = [0 | L1]",
+          "role": "仅增 2 词（16 B）",
+          "icon": "bolt",
+          "tone": "green",
+          "commit_idx": 1,
+          "entries": [
+            {"idx": 0, "term": 2, "cmd": "CAR=0 | CDR->L1", "state": "committed"},
+            {"idx": 1, "term": 1, "cmd": "共享 L1 #1..#3", "state": "pending"}
+          ]
+        },
+        {
+          "label": "L1 ++ [4]",
+          "role": "全拷 LHS 8 词",
+          "icon": "clock",
+          "tone": "red",
+          "commit_idx": 4,
+          "entries": [
+            {"idx": 1, "term": 3, "cmd": "新 CAR=1", "state": "conflict"},
+            {"idx": 2, "term": 3, "cmd": "新 CAR=2", "state": "conflict"},
+            {"idx": 3, "term": 3, "cmd": "新 CAR=3", "state": "conflict"},
+            {"idx": 4, "term": 3, "cmd": "CAR=4 | NIL", "state": "committed"}
+          ]
+        }
+      ],
+      "callout": "2000 次左结合 ++ 分配 4,002,000 词（30.53 MiB）；头插加 lists:reverse/1 仅 8,000 词（62.50 KiB），差 500.25x"
+    },
+    {
+      "label": "(b) Tuple（ARITYVAL 0x0）：1 词头 + N 词槽位，setelement/3 触发 sys_memcpy 整块拷贝",
+      "replicas": [
+        {
+          "label": "T1 = {user,1,9}",
+          "role": "N+1=4 词（32 B）",
+          "icon": "crown",
+          "tone": "blue",
+          "commit_idx": 4,
+          "entries": [
+            {"idx": 0, "term": 0, "cmd": "ARITYVAL(3)", "state": "committed"},
+            {"idx": 1, "term": 0, "cmd": "slot1: user", "state": "committed"},
+            {"idx": 2, "term": 0, "cmd": "slot2: 1", "state": "committed"},
+            {"idx": 3, "term": 0, "cmd": "slot3: 9", "state": "committed"}
+          ]
+        },
+        {
+          "label": "setelement(3,T1,8)",
+          "role": "新分配 4 词全拷",
+          "icon": "server",
+          "tone": "amber",
+          "commit_idx": 4,
+          "entries": [
+            {"idx": 0, "term": 1, "cmd": "ARITYVAL(3)", "state": "committed"},
+            {"idx": 1, "term": 1, "cmd": "拷 slot1: user", "state": "pending"},
+            {"idx": 2, "term": 1, "cmd": "拷 slot2: 1", "state": "pending"},
+            {"idx": 3, "term": 1, "cmd": "改 slot3: 8", "state": "conflict"}
+          ]
+        }
+      ],
+      "callout": "element/2 直接 ptr[ix] 为 O(1)；但对 1000 元 Tuple 做 500 次 setelement/3 需拷 500,500 词（3.82 MiB）"
+    }
+  ],
+  "note": "来源：OTP 29.2 erl_term.h / erl_bif_lists.c / bif.c:2976 与 calc/03.py"
+}

@@ -1,0 +1,40 @@
+{
+  "type": "quorum_ring",
+  "mode": "quorum",
+  "title": "全局 Atom 表双路径：读走分页直查，写锁哈希表",
+  "subtitle": "IndexTable 同时维护 index->Atom 无锁分页表与 name->index 读写锁哈希表，文本永驻全局字面量区",
+  "badge": "索引拓扑",
+  "width": 1200,
+  "body_height": 470,
+  "nodes": [
+    {"id": "eterm", "label": "Eterm Atom", "tag": "index << 6 | 0x0B", "angle": -90, "tone": "blue", "icon": "bolt"},
+    {"id": "seg", "label": "seg_table 分页", "tag": "1024 槽/页 无锁读", "angle": -18, "tone": "green", "icon": "server"},
+    {"id": "atom", "label": "Atom 结构体", "tag": "40 B + ord0 + u.bin", "angle": 54, "tone": "teal", "icon": "crown"},
+    {"id": "lit", "label": "全局字面量区", "tag": "零拷贝 HeapBits/Refc", "angle": 126, "tone": "purple", "icon": "server"},
+    {"id": "hash", "label": "Fibonacci 哈希表", "tag": "atom_table_lock 保护", "angle": 198, "tone": "amber", "icon": "clock"}
+  ],
+  "groups": [
+    {"label": "无锁读热路径（atom_tab / atom_to_binary）", "members": ["eterm", "seg", "atom", "lit"], "tone": "green"},
+    {"label": "写入同步区（erts_atom_put / global_literal_lock）", "members": ["hash", "atom", "lit"], "tone": "amber"}
+  ],
+  "edges": [
+    {"from": "eterm", "to": "seg", "label": "ix>>10 与 ix&1023 O(1) 定位", "tone": "blue", "curve": 18},
+    {"from": "seg", "to": "atom", "label": "直接取 Atom* (免读锁)", "tone": "green", "curve": 16},
+    {"from": "atom", "to": "lit", "label": "u.bin 直接返回 (零拷贝)", "tone": "purple", "curve": 18},
+    {"from": "hash", "to": "atom", "label": "hashpjw + 160% 负载扩容", "tone": "amber", "dashed": true, "curve": -18},
+    {"from": "hash", "to": "seg", "label": "写锁分配 ix 后内存屏障发布", "tone": "red", "dashed": true, "curve": -22}
+  ],
+  "side_notes": [
+    {
+      "title": "只增不减的无锁基石",
+      "text": "IndexTable 条目永不删除、seg_table 指针永不失效，index_put_entry 用写屏障发布后，所有调度器均可无锁读取 atom_tab(ix)。",
+      "tone": "green"
+    },
+    {
+      "title": "文本容量与成本",
+      "text": "<=64 B 文本落入 global_literal_chunk 为 HeapBits；满 1,048,576 条 16B Atom 原始结构约 88.01 MiB，1,020B 满长 UTF-8 达 1,172.01 MiB。",
+      "tone": "amber"
+    }
+  ],
+  "note": "来源：OTP 29.2 atom.h / atom.c / index.h / index.c / hash.h / erl_global_literals.c 与 calc/01.py"
+}

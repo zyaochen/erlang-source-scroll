@@ -1,0 +1,66 @@
+{
+  "type": "log_tape",
+  "title": "位串物理剖面：64 B 以内内联、以上共享堆外块",
+  "subtitle": "OTP 27–29.2 取消直接暴露的 ProcBin，统一由 ErlSubBits（5 词）指向 BinRef（3 词）",
+  "badge": "内存剖面",
+  "width": 1280,
+  "panels": [
+    {
+      "label": "面板 A：私有堆内联 ErlHeapBits（<= 64 B / <= 512 bits，零堆外分配）",
+      "callout": "64 B 封顶占 2 + 8 = 10 词（80 B）；跨进程发送整块深拷贝，无原子引用计数争用",
+      "replicas": [
+        {
+          "label": "ErlHeapBits",
+          "role": "subtag 0x8",
+          "tone": "green",
+          "entries": [
+            {"idx": 0, "cmd": "HEAP_BITS 头", "state": "committed"},
+            {"idx": 1, "cmd": "size <= 512b", "state": "committed"},
+            {"idx": 2, "cmd": "data[0..7] 64B", "state": "normal"}
+          ]
+        }
+      ]
+    },
+    {
+      "label": "面板 B：私有堆句柄 ErlSubBits + BinRef（ERL_REFC_BITS_SIZE = 8 词 = 64 B）与堆外 Binary",
+      "callout": "base_flags 低 2 bit 编码 4 态：00 普通 / 01 Match Context / 10 曾可写 / 11 可写；堆外 Binary 头占 32 B",
+      "replicas": [
+        {
+          "label": "ErlSubBits",
+          "role": "subtag 0x9 (5w)",
+          "tone": "blue",
+          "entries": [
+            {"idx": 0, "cmd": "SUB_BITS 头", "state": "committed"},
+            {"idx": 1, "cmd": "base_flags (2b)", "state": "committed"},
+            {"idx": 2, "cmd": "start (bits)", "state": "normal"},
+            {"idx": 3, "cmd": "end (bits)", "state": "normal"},
+            {"idx": 4, "cmd": "orig -> BinRef", "state": "conflict"}
+          ]
+        },
+        {
+          "label": "BinRef (MSO)",
+          "role": "subtag 0xA (3w)",
+          "tone": "amber",
+          "entries": [
+            {"idx": 0, "cmd": "BIN_REF 头", "state": "committed"},
+            {"idx": 1, "cmd": "Binary *val", "state": "conflict"},
+            {"idx": 2, "cmd": "off_heap *next", "state": "normal"}
+          ]
+        },
+        {
+          "label": "Binary (全局)",
+          "role": "binary_alloc",
+          "tone": "purple",
+          "entries": [
+            {"idx": 0, "cmd": "flags (+0..7)", "state": "committed"},
+            {"idx": 1, "cmd": "apparent (+8)", "state": "normal"},
+            {"idx": 2, "cmd": "refc (+16)", "state": "conflict"},
+            {"idx": 3, "cmd": "orig_size (+24)", "state": "committed"},
+            {"idx": 4, "cmd": "orig_bytes (+32)", "state": "normal"}
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "来源：OTP 29.2 erts/emulator/beam/erl_term.h、erl_bits.h、erl_binary.h 与 calc/02.py"
+}

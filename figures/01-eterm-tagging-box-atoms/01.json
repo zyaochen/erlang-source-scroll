@@ -1,0 +1,62 @@
+{
+  "type": "evolution_chain",
+  "title": "BEAM 值模型演进：从 32 位标签到全 UTF-8 字面量",
+  "subtitle": "三十年持续压缩单字标签与常量开销，在不破坏不可变语义前提下逼近硬件上限（OTP R1–29.2）",
+  "badge": "演进链",
+  "width": 1240,
+  "cols": 4,
+  "steps": [
+    {
+      "era": "R1–R12",
+      "title": "32 位定长标签时代",
+      "problem": "早期仅 32 位字宽，Small Int 仅 28 位且 Atom 局限于 Latin-1 字节",
+      "breakthrough": "确立低 2 位主标签与立即数/装箱二分架构，零堆分配覆盖热路径",
+      "new_pain": "1.34 亿即溢出为 Bignum，高频整数运算与多语言文本表达受限",
+      "tone": "slate"
+    },
+    {
+      "era": "R13–OTP 19",
+      "title": "64 位扩展与字面量位",
+      "problem": "64 位指针放宽后急需扩大整数范围并避免 GC 反复复制模块常量",
+      "breakthrough": "Small Int 扩至 60 位，利用指针低位或地址范围识别只读字面量区",
+      "new_pain": "Atom 文本仍占独立文本块，atom_to_binary 每次触发堆拷贝",
+      "tone": "amber"
+    },
+    {
+      "era": "OTP 20–27",
+      "title": "UTF-8 原子与 JIT 减枝",
+      "problem": "Unicode 生态普及且传统解释器标签分支带来高频预测失误",
+      "breakthrough": "支持 255 字符 UTF-8 Atom、全局字面量零拷贝文本与 BeamAsm 类型化单指令检测",
+      "new_pain": "源码编译期 AtU8 块仍卡死 255 字节，多字节字符被腰折至 63 个",
+      "tone": "blue"
+    },
+    {
+      "era": "OTP 28–29.2",
+      "title": "长 UTF-8 与 Native Record",
+      "problem": "多字节 UTF-8 原子长度受字节数掣肘，记录伪装元组缺真类型标签",
+      "breakthrough": "OTP 28 取消 255 字节限制保留 255 字符；OTP 29 启用 0111 RECORD 透明头",
+      "new_pain": "Atom 表仍只增不回收，外部输入误转动态 Atom 仍是高发整节点故障源",
+      "tone": "green"
+    }
+  ],
+  "branches": [
+    {
+      "title": "值编码快路径路线",
+      "detail": "利用 0x0F 全 1 掩码与类型推导，将算术与守卫检查压至 1–2 条原生指令",
+      "tone": "teal"
+    },
+    {
+      "title": "全局表安全治理路线",
+      "detail": "严格隔离外源输入，优先 Binary 与白名单映射，监控 atom_count 占 atom_limit 比例",
+      "tone": "purple"
+    }
+  ],
+  "sticky_notes": [
+    {
+      "title": "演进标尺",
+      "text": "OTP 29.2 64 位 Small Int 达 60 位（约 5.76e17），Atom 默认上限 1,048,576，最长 255 字符（1,020 字节 UTF-8）。",
+      "tone": "amber"
+    }
+  ],
+  "note": "来源：OTP 29.2 erl_term.h / atom.h / atom.c、PR #8913 (OTP 28) 与 calc/01.py"
+}

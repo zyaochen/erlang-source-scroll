@@ -1,0 +1,85 @@
+{
+  "type": "matrix_diff",
+  "title": "立即数与装箱对象内存对照：单字零拷贝与多词堆分配",
+  "subtitle": "64 位 BEAM 下每类 Eterm 的词占用、堆分配与进程间复制行为（1 词 = 8 字节）",
+  "badge": "成本对照",
+  "width": 1240,
+  "name_col_width": 195,
+  "name_col_title": "类型 / 内部形态",
+  "columns": ["标签与编码", "堆占用（不含句柄）", "跨进程消息拷贝", "关键边界与代价"],
+  "rows": [
+    {
+      "name": "Small Int",
+      "subtitle": "60-bit 有符号整数",
+      "badge": "0 堆分配",
+      "tone": "green",
+      "cells": [
+        "Immed1 0xF (1111)",
+        "0 词（0 B），值在词内",
+        "直接按值复制 1 词",
+        "范围 ±5.76e17；越界即转 Bignum"
+      ]
+    },
+    {
+      "name": "Atom / Nil",
+      "subtitle": "全局索引 / 空表",
+      "badge": "0 堆分配",
+      "tone": "blue",
+      "cells": [
+        "Immed2 0x0B / 0x3B",
+        "0 词（文本存全局字面量）",
+        "直接按值复制 1 词",
+        "=:= 单周期比较；Atom 表只增不回收"
+      ]
+    },
+    {
+      "name": "Local PID / Port",
+      "subtitle": "本节点进程与端口",
+      "badge": "0 堆分配",
+      "tone": "teal",
+      "cells": [
+        "Immed1 0x3 / 0x7",
+        "0 词（28b num + 32b ser）",
+        "直接按值复制 1 词",
+        "跨节点退化为 4 词 ExternalThing"
+      ]
+    },
+    {
+      "name": "Bignum / Float",
+      "subtitle": "大整数与双精度浮点",
+      "badge": "Boxed Thing",
+      "tone": "amber",
+      "cells": [
+        "Boxed 10 -> 001x / 0110",
+        "64b 整数 2 词；Float 2 词",
+        "整块复制到目标进程堆",
+        "1M 64b 整数比 Small Int 贵 3.00x"
+      ]
+    },
+    {
+      "name": "Internal Ref",
+      "subtitle": "Ordinary / Magic / PID",
+      "badge": "Boxed Thing",
+      "tone": "purple",
+      "cells": [
+        "Boxed 10 -> 0100 REF",
+        "Ordinary/Magic 3 词；PID Ref 4 词",
+        "复制 Thing；Magic Ref 挂 MSO",
+        "32-bit 0xffffffff marker 区分普通与魔法引用"
+      ]
+    },
+    {
+      "name": "External PID/Port",
+      "subtitle": "跨节点远端句柄",
+      "badge": "External Thing",
+      "tone": "red",
+      "cells": [
+        "Boxed 10 -> 1100 / 1101",
+        "4 词（32 B，含 ErlNode 与 next）",
+        "深拷贝并挂入接收进程 MSO 链表",
+        "节点断连需靠 MSO 递减 ErlNode 引用计数"
+      ]
+    }
+  ],
+  "note": "来源：OTP 29.2 erl_term.h、big.h、erlang.org Memory Usage 与 calc/01.py"
+}

@@ -1,0 +1,61 @@
+{
+  "type": "matrix_diff",
+  "title": "三起 Atom 耗尽事故对照：入口、速率与防线",
+  "subtitle": "从无认证协议伪头部、单包 JSON 批量键到自馈前缀放大，揭示动态 Atom 泄漏的三类真实机制",
+  "badge": "事故对照",
+  "width": 1240,
+  "name_col_width": 195,
+  "name_col_title": "公开事故 / 算例",
+  "columns": ["触发入口与源码点", "认证门槛与耗尽速率", "隐蔽失效机制", "官方修复与工程防线"],
+  "rows": [
+    {
+      "name": "Plug.Cowboy",
+      "subtitle": "CVE-2026-32688",
+      "badge": "无认证远程",
+      "tone": "red",
+      "cells": [
+        "HTTP/2 :scheme 经 Plug.Cowboy.Conn.conn/1 调 String.to_atom/1",
+        "无需认证；持续发送唯一 :scheme 伪头部打满 1,048,576 表",
+        "HTTP/1.1 仅 http/https，升级 HTTP/2 后 cowlib 原样透传伪头部",
+        "升级 plug_cowboy 2.8.1，协议层显式校验合法 scheme"
+      ]
+    },
+    {
+      "name": "RabbitMQ",
+      "subtitle": "CVE-2026-67229 / 67226",
+      "badge": "单包击穿",
+      "tone": "amber",
+      "cells": [
+        "add_vhost/2 调 atomize_keys/1；set_tags/2 调 to_atom/1",
+        "管理员权限；15 MB JSON（<20 MB 上限）单请求塞入约 100 万键",
+        "未设键数上限且误将外部 JSON 元数据键直接转为 Atom",
+        "升级 4.2.6 / 4.2.7；改保留 Binary 键或白名单过滤"
+      ]
+    },
+    {
+      "name": "Erlang/OTP inets",
+      "subtitle": "CVE-2026-116382",
+      "badge": "自馈放大",
+      "tone": "purple",
+      "cells": [
+        "httpd_script_env:http_env_element/3 拼 http_<hdr> 调 list_to_atom",
+        "无需认证；任意 ESI URL 连续请求即可无限滚雪球",
+        "先查 header 是否为已有原子，但新造 http_node 成下一轮合法种子",
+        "升级 OTP 29.1.3 / 28.5.0.9 / 27.3.4.20；禁拼装新原子"
+      ]
+    },
+    {
+      "name": "示意算例（网关）",
+      "subtitle": "calc/01.py 量化模型",
+      "badge": "+t 扩容误区",
+      "tone": "blue",
+      "cells": [
+        "默认 1,048,576 限额、基线 18,576、余量 1,030,000 槽",
+        "5/s 撑 2.38 天；2,000/s 撑 8.58 分钟；12.77 MiB 单包击穿",
+        "+t 扩 10 倍至 1,048 万仅延至 87.23 分钟，且常驻内存膨至 864 MiB",
+        "以 atom_count 增速告警替代盲目调大 +t"
+      ]
+    }
+  ],
+  "note": "来源：GHSA-q8x4-x7mp-5vg2、GHSA-ggrw-qm45-hwpv、GHSA-34c7-r8w9-5wv8、GHSA-7fjc-wcvc-vp96 与 calc/01.py"
+}

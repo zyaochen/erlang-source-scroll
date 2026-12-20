@@ -1,0 +1,72 @@
+{
+  "type": "matrix_diff",
+  "title": "四类位串角色在词开销、拷贝与 GC 路径各有取舍",
+  "subtitle": "OTP 29.2 用 3 个结构体承接 4 类角色，关键分水岭在于 64 B 与 base_flags 低 2 bit",
+  "badge": "四态对照",
+  "width": 1240,
+  "name_col_title": "逻辑角色",
+  "name_col_width": 180,
+  "columns": [
+    "OTP 29.2 物理结构",
+    "64-bit 堆上开销",
+    "跨进程 / ETS 发送",
+    "MSO 与虚拟堆记账",
+    "核心风险与适用边界"
+  ],
+  "col_weights": [1.15, 0.9, 1.15, 1.1, 1.25],
+  "rows": [
+    {
+      "name": "Heap Binary",
+      "subtitle": "<= 64 B（<= 512 bits）",
+      "badge": "内联",
+      "tone": "green",
+      "cells": [
+        "ErlHeapBits (subtag 0x8)",
+        "2 + ceil(B/8) 词（16–80 B）",
+        "整块按字节深拷贝，无原子加锁",
+        "不挂 MSO，不计 bin_vheap",
+        "短键/小令牌最优；高频扇出大负载会放大拷贝"
+      ]
+    },
+    {
+      "name": "Refc Binary",
+      "subtitle": "> 64 B 完整视图",
+      "badge": "共享",
+      "tone": "blue",
+      "cells": [
+        "ErlSubBits(00) + BinRef -> Binary",
+        "8 词（64 B）+ 堆外 32 B 头",
+        "仅拷贝 64 B 句柄 + refc 原子加一",
+        "BinRef 挂 MSO，计 orig_size/8 词",
+        "64 KiB 扇出 101 持有者省 91.91x；易被长寿进程滞留"
+      ]
+    },
+    {
+      "name": "Sub-binary",
+      "subtitle": "切片 > 64 B 视图",
+      "badge": "切片",
+      "tone": "amber",
+      "cells": [
+        "ErlSubBits(00/10) 复用母 BinRef",
+        "5 词（40 B）复用同进程 BinRef",
+        "跨进程/ETS 新建 BinRef + refc++",
+        "复用同进程 BinRef 不重复加；跨进程重计母 orig_size",
+        "<=64 B 自动转 ErlHeapBits；>=65 B 钉死整块父 Binary"
+      ]
+    },
+    {
+      "name": "Match Context",
+      "subtitle": "模式匹配游标",
+      "badge": "可变",
+      "tone": "purple",
+      "cells": [
+        "ErlSubBits(01, MUTABLE)",
+        "5 词（40 B），原地推进 start",
+        "禁止直接外泄；copy.c 转为普通拷贝",
+        "可指向 BinRef 或 ErlHeapBits",
+        "beam_ssa_bsm 跨函数复用零分配；用 +bin_opt_info 校验"
+      ]
+    }
+  ],
+  "note": "来源：OTP 29.2 erl_bits.h、erl_bits.c、copy.c、beam_ssa_bsm.erl 与 calc/02.py"
+}

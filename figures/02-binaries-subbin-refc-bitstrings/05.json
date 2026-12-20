@@ -1,0 +1,32 @@
+{
+  "type": "spacetime",
+  "title": "两代 GC 回收时序：老年代滞留推迟堆外引用释放",
+  "subtitle": "Minor GC 只扫描新生代 MSO，晋升老年代的 BinRef 需等到 bin_old_vheap 越界触发 Fullsweep 才释放",
+  "badge": "回收时序",
+  "width": 1200,
+  "lane_height": 96,
+  "nodes": [
+    {"id": "prod", "label": "生产进程 P1", "role": "分配 64 KiB Refc", "tone": "blue", "icon": "bolt"},
+    {"id": "balloc", "label": "binary_alloc", "role": "全局共享堆", "tone": "purple", "icon": "crown"},
+    {"id": "cons", "label": "长寿进程 P2", "role": "bin_vheap_sz=46422w", "tone": "amber", "icon": "server"},
+    {"id": "gc", "label": "sweep_off_heap", "role": "MSO 扫描器", "tone": "green", "icon": "clock"}
+  ],
+  "events": [
+    {"node": "balloc", "t": 1.6, "kind": "commit", "label": "refc=1 (64 KiB+32 B)", "pos": "above", "tone": "purple"},
+    {"node": "balloc", "t": 3.5, "kind": "dot", "label": "refc=2 (零载荷拷贝)", "tone": "blue"},
+    {"node": "cons", "t": 5.3, "kind": "gc_pause", "label": "Minor GC 晋升老年代", "tone": "amber"},
+    {"node": "balloc", "t": 8.9, "kind": "commit", "label": "refc==0 -> erts_bin_free", "pos": "below", "tone": "green"}
+  ],
+  "messages": [
+    {"from": "prod", "to": "balloc", "t1": 0.6, "t2": 1.5, "label": "erts_bin_nrml_alloc(65536)", "mono": true, "tone": "blue"},
+    {"from": "prod", "to": "cons", "t1": 2.0, "t2": 3.1, "label": "发送 64 B 句柄 + erts_refc_inc", "tone": "blue"},
+    {"from": "prod", "to": "balloc", "t1": 3.9, "t2": 4.7, "label": "P1 退出/GC -> refc=1", "tone": "teal", "dashed": true},
+    {"from": "cons", "to": "gc", "t1": 5.6, "t2": 6.6, "label": "Minor GC 遇老年代 BinRef 即 break", "tone": "red"},
+    {"from": "cons", "to": "gc", "t1": 7.1, "t2": 8.0, "label": "bin_old_vheap >= sz 触发 Fullsweep", "mono": true, "tone": "green"},
+    {"from": "gc", "to": "balloc", "t1": 8.1, "t2": 8.8, "label": "erts_bin_release -> refc 归零", "mono": true, "tone": "green"}
+  ],
+  "callouts": [
+    {"node": "cons", "t": 6.3, "text": "长寿进程若很少分配本地堆，又未跨过 bin_old_vheap_sz，老年代死亡 BinRef 将长期占据 binary_alloc。", "side": "bottom", "tone": "red"}
+  ],
+  "note": "来源：OTP 29.2 erl_gc.c:1494、erl_gc.c:3004–3298、erl_gc.h:134 与 copy.c:836"
+}

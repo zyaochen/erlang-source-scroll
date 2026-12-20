@@ -1,0 +1,31 @@
+{
+  "type": "spacetime",
+  "title": "动态 Atom 写入与耗尽时序：双锁写入直达硬崩溃不可捕获",
+  "subtitle": "新字符串穿过读锁未命中后争抢写锁与全局字面量锁；一旦 entries 触达 limit 立即调用 erts_exit 硬中止全节点",
+  "badge": "写入与崩溃",
+  "width": 1200,
+  "lane_height": 96,
+  "nodes": [
+    {"id": "proc", "label": "业务进程", "role": "binary_to_atom / list_to_atom", "tone": "blue", "icon": "bolt"},
+    {"id": "rwl", "label": "atom_table_lock", "role": "FREQUENT_READ 读写锁", "tone": "amber", "icon": "clock"},
+    {"id": "idx", "label": "erts_atom_table", "role": "Hash + seg_table (limit)", "tone": "purple", "icon": "server"},
+    {"id": "lit", "label": "global_literal_lock", "role": "全局字面量文本分配", "tone": "red", "icon": "crash"}
+  ],
+  "events": [
+    {"node": "rwl", "t": 3.4, "t2": 6.4, "kind": "gc_pause", "label": "独占写锁阻塞其他核读/写", "pos": "above", "tone": "amber"},
+    {"node": "idx", "t": 7.6, "kind": "crash", "label": "ix >= limit -> erts_exit", "pos": "above", "tone": "red"}
+  ],
+  "messages": [
+    {"from": "proc", "to": "rwl", "t1": 0.6, "t2": 1.3, "label": "atom_read_lock()", "mono": true, "tone": "blue"},
+    {"from": "rwl", "to": "idx", "t1": 1.4, "t2": 2.2, "label": "index_get 未命中 (-1) 并释读锁", "tone": "slate", "dashed": true},
+    {"from": "proc", "to": "rwl", "t1": 2.6, "t2": 3.4, "label": "UTF-8 校验后抢 atom_write_lock()", "tone": "amber"},
+    {"from": "rwl", "to": "idx", "t1": 3.7, "t2": 4.5, "label": "hash_put 触发 atom_alloc", "mono": true, "tone": "purple"},
+    {"from": "idx", "to": "lit", "t1": 4.6, "t2": 5.5, "label": "erts_global_literal_allocate", "mono": true, "tone": "teal"},
+    {"from": "lit", "to": "idx", "t1": 5.6, "t2": 6.3, "label": "写入 u.bin 并释字面量锁", "tone": "green", "dashed": true},
+    {"from": "idx", "to": "proc", "t1": 7.9, "t2": 9.1, "label": "ERTS_DUMP_EXIT 整节点中止（try/catch 无效）", "tone": "red"}
+  ],
+  "callouts": [
+    {"node": "lit", "t": 6.6, "text": "index.c:89 直接调用 erts_exit(ERTS_DUMP_EXIT, \"no more index entries in atom_tab\")，监督树无重启机会。", "side": "bottom", "tone": "red"}
+  ],
+  "note": "来源：OTP 29.2 atom.c:230-335、index.c:75-107 与 erl_global_literals.c:120-160"
+}

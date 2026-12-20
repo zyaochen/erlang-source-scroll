@@ -1,0 +1,72 @@
+{
+  "type": "matrix_diff",
+  "title": "四类线上二进制异常的症状、工具盲区与处置路径对照",
+  "subtitle": "进程侧滞留、驱动层泄漏与虚拟堆计费抖动症状迥异，误用单一诊断工具易走偏",
+  "badge": "排障矩阵",
+  "width": 1240,
+  "name_col_title": "异常模式",
+  "name_col_width": 180,
+  "columns": [
+    "典型公开事故",
+    "关键指标特征",
+    "首选定位命令",
+    "常见诊断盲区",
+    "根治与护栏手段"
+  ],
+  "col_weights": [1.05, 1.15, 1.15, 1.05, 1.2],
+  "rows": [
+    {
+      "name": "长寿进程滞留",
+      "subtitle": "老年代 BinRef 不回收",
+      "badge": "进程侧",
+      "tone": "red",
+      "cells": [
+        "Heroku Logplex (2013)",
+        "erlang:memory(binary) 持续爬升，单进程内存看似很小",
+        "recon:bin_leak(10) 与 process_info(Pid, binary)",
+        "只看进程 total_heap_size 会漏掉 64 B 句柄背后巨型 Binary",
+        "短寿进程隔离、hibernate/0 瘦身、+hmaxib true 熔断"
+      ]
+    },
+    {
+      "name": "Sub-binary 钉死",
+      "subtitle": ">=65 B 切片锁死母块",
+      "badge": "视图侧",
+      "tone": "amber",
+      "cells": [
+        "5.4 示意算例（128 B 钉 1 MiB）",
+        "binary 内存远高于 ETS/业务净载荷，放大千至万倍",
+        "对比 byte_size(B) 与 binary:referenced_byte_size(B)",
+        "ETS 条目不走进程 GC，recon:bin_leak 对 ETS 内部无效",
+        "留存 >64 B 字段前调 binary:copy/1，或压到 <=64 B 内联"
+      ]
+    },
+    {
+      "name": "驱动/分布网泄漏",
+      "subtitle": "drv_binary 脱离进程 MSO",
+      "badge": "驱动侧",
+      "tone": "purple",
+      "cells": [
+        "Apache CouchDB #5876 / #7834",
+        "binary 内存只涨不降，全节点 GC 后几乎零回收",
+        "instrument:allocations() 查 tcp_inet drv_binary 桶",
+        "recon:bin_leak(N) 与 proc_count(binary_memory) 全盘失明",
+        "升级含 PR #7915 的补丁版本，监控分片发送与 nosuspend"
+      ]
+    },
+    {
+      "name": "虚拟堆 GC 抖动",
+      "subtitle": "高频小 Refc 触发 Fullsweep",
+      "badge": "计费侧",
+      "tone": "blue",
+      "cells": [
+        "RabbitMQ OTP 27 #8229 / #8141",
+        "吞吐降 ~39%，msacc 中 fullsweep GC 从 <1% 升至 ~8%",
+        "msacc:print/1 与 process_info(Pid, garbage_collection)",
+        "只调 min_heap_size 无效，瓶颈在 bin_vheap_sz 门槛",
+        "按工作集上调 +hmbs / min_bin_vheap_size，避免过小堆外切片"
+      ]
+    }
+  ],
+  "note": "来源：Heroku Logplex (2013)、OTP #5876/#7834/#7915/#8141/#8229 与 calc/02.py"
+}

@@ -1,0 +1,31 @@
+{
+  "type": "state_machine",
+  "title": "可写二进制生命周期：独占原地追加到共享前自动钉死",
+  "subtitle": "Binary.intern.flags 与 ErlSubBits.base_flags 协同守住不可变语义与摊销 O(N) 追加",
+  "badge": "状态机",
+  "width": 1220,
+  "row_height": 165,
+  "states": [
+    {"id": "init", "label": "新建可写 Binary", "sub": "WRITABLE|ACTIVE_WRITER\nrefc=1 · 挂 wrt_bins", "row": 0, "col": 0, "tone": "blue", "icon": "bolt"},
+    {"id": "append", "label": "原地尾部追加", "sub": "GROW: <=16 MiB 2x\n>16 MiB 1.2x", "row": 0, "col": 1, "tone": "green", "icon": "server"},
+    {"id": "inactive", "label": "非活跃可写", "sub": "GC 清 ACTIVE_WRITER\n按数量留 20%/10%/0%", "row": 0, "col": 2, "tone": "amber", "icon": "clock"},
+    {"id": "pinned", "label": "已钉死只读", "sub": "flags=0 · >=8 B 缩容\n迁入常规 MSO", "row": 1, "col": 1, "tone": "purple", "icon": "crown"},
+    {"id": "freed", "label": "归还 binary_alloc", "sub": "refc 归零\nerts_bin_free()", "row": 1, "col": 2, "tone": "slate", "icon": "crash"}
+  ],
+  "transitions": [
+    {"from": "init", "to": "append", "label": "append / private_append", "tone": "green"},
+    {"from": "append", "to": "append", "label": "同进程独占续写", "tone": "green"},
+    {"from": "append", "to": "inactive", "label": "本轮 GC 未再写入", "tone": "amber"},
+    {"from": "inactive", "to": "append", "label": "继续追加置 ACTIVE", "tone": "blue", "dashed": true},
+    {"from": "append", "to": "pinned", "label": "发消息 / 入 ETS / start_match", "tone": "purple"},
+    {"from": "inactive", "to": "pinned", "label": "erts_pin_writable_binary", "tone": "purple"},
+    {"from": "pinned", "to": "freed", "label": "sweep_off_heap 释放最后引用", "tone": "slate"}
+  ],
+  "guards_title": "核心安全不变量（erl_bits.c / erl_gc.c）",
+  "guards": [
+    "BIN_FLAG_WRITABLE 仅在 refc == 1 时合法；copy.c 发送消息或写入 ETS 前必先调 erts_pin_writable_binary 清零标志并缩容",
+    "erts_bs_append_checked 写入前先调 erl_sub_bits_clear_writable(old_sb)，阻止任何旧变量别名再次原地追加",
+    "开启 call tracing 导致 refc > 1 时，erts_bs_private_append_checked 自动降级分配新 Binary 并拷贝，保证不可变语义"
+  ],
+  "note": "来源：OTP 29.2 erl_binary.h:40、erl_bits.c:1674–2080、erl_gc.c:3154–3289 与 copy.c:834"
+}

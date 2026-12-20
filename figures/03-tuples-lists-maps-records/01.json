@@ -1,0 +1,62 @@
+{
+  "type": "evolution_chain",
+  "title": "BEAM 复合容器演进：从元组伪装到原生记录与一致迭代",
+  "subtitle": "每次数据结构演进都在不可变语义下压缩堆占用与更新拷贝（OTP R1–29.2）",
+  "badge": "演进链",
+  "width": 1240,
+  "cols": 4,
+  "steps": [
+    {
+      "era": "OTP R1–R16",
+      "title": "Cons、Tuple 与元组记录",
+      "problem": "无原生字典类型，记录仅靠编译期宏展开为带标签元组",
+      "breakthrough": "2 词 Cons 共享尾链 + 连续 Tuple 实现 O(1) 下标访问",
+      "new_pain": "改 .hrl 须重编全模块；proplists 线性查找慢",
+      "tone": "slate"
+    },
+    {
+      "era": "OTP 17–18 (2014)",
+      "title": "EEP 43 Flatmap 与 HAMT",
+      "problem": "动态键值需要原生不可变映射且兼顾小表紧凑与大表扩展",
+      "breakthrough": "32 键内 Flatmap 共享键元组，超 32 键切 16 路 HAMT",
+      "new_pain": "Atom 键按字典序排慢，33 键起单实例堆开销跳增 3.51x",
+      "tone": "blue"
+    },
+    {
+      "era": "OTP 26 (2023)",
+      "title": "Atom 索引序与有序迭代器",
+      "problem": "Flatmap 按字符比较 Atom 拖慢建表与合并热路径",
+      "breakthrough": "PR 6151 改内存 Atom 索引序提速 9.97x，补 maps:iterator/2",
+      "new_pain": "跨启动键序不定，大表多接口迭代顺序仍不统一",
+      "tone": "amber"
+    },
+    {
+      "era": "OTP 29.2 (2026)",
+      "title": "EEP 79 原生记录与一致迭代",
+      "problem": "Map 无法兼顾字段封装与紧凑内存，大表遍历接口口径割裂",
+      "breakthrough": "RECORD_SUBTAG 0x7 仅 2+N 词；map_next 与 keys/values 同序",
+      "new_pain": "Native Records 仍处实验期，热路径仍需防 32 键跃迁与单键碎片",
+      "tone": "green"
+    }
+  ],
+  "branches": [
+    {
+      "title": "固定结构实体路线",
+      "detail": "模块内热状态优先 Native Record（2+N 词）或 ≤32 键共享 Flatmap（3+N 词）",
+      "tone": "teal"
+    },
+    {
+      "title": "动态海量键值路线",
+      "detail": "超 32 键动态字典走 16 路 HAMT，路径拷贝均值仅 21–43 词",
+      "tone": "purple"
+    }
+  ],
+  "sticky_notes": [
+    {
+      "title": "核心跃迁阈值",
+      "text": "MAP_SMALL_MAP_LIMIT = 32（DEBUG 为 3）；64-bit HAMT 最大深度 16 层（每层 4 bit）。",
+      "tone": "amber"
+    }
+  ],
+  "note": "来源：OTP 29.2 erl_term.h / erl_map.h / erl_record.h / EEP 43 / EEP 79 / PR #6151"
+}

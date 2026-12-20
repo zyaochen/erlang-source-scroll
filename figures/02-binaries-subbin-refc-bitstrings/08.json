@@ -1,0 +1,65 @@
+{
+  "type": "log_tape",
+  "title": "OTP 29 小端 JIT：寄存器逆序累加与匹配融合",
+  "subtitle": "PR #10126 把多段 <=64-bit 小端整数合并进单 CPU 累加器，将多次内存读写压成单次指令",
+  "badge": "JIT 优化",
+  "width": 1280,
+  "panels": [
+    {
+      "label": "面板 A：构造 <<A:16/little, B:32/little, C:16/little>> 的 beam_jit_bsc_combine_segments 变换",
+      "callout": "除末段外均为 8-bit 倍数时，用 reverse_iterator 从高段 C 逆序移位合并到单 64-bit 寄存器再一次 STORE",
+      "replicas": [
+        {
+          "label": "原始段序列",
+          "role": "3 次内存写",
+          "tone": "amber",
+          "entries": [
+            {"idx": 0, "cmd": "A:16/little", "state": "normal"},
+            {"idx": 1, "cmd": "B:32/little", "state": "normal"},
+            {"idx": 2, "cmd": "C:16/little", "state": "normal"}
+          ]
+        },
+        {
+          "label": "OTP 29 逆序折叠",
+          "role": "1 次 64-bit 写",
+          "tone": "green",
+          "entries": [
+            {"idx": 0, "cmd": "ACC0 = C (16b)", "state": "committed"},
+            {"idx": 1, "cmd": "ACC1=(C<<32)|B", "state": "committed"},
+            {"idx": 2, "cmd": "ACC=(ACC1<<16)|A", "state": "committed"},
+            {"idx": 3, "cmd": "STORE 64b 一次写", "state": "committed"}
+          ]
+        }
+      ]
+    },
+    {
+      "label": "面板 B：匹配路径 beam_jit_opt_bsm_segments 将相邻整数/位串/比较/跳过融合成单次 64-bit READ",
+      "callout": "x86-64 小端对齐 16/32-bit 直接 movzx/mov；大端优先 movbe，未对齐走单次加载 + shl/shr 移位提取",
+      "replicas": [
+        {
+          "label": "融合前 BSM",
+          "role": "多段分散读",
+          "tone": "slate",
+          "entries": [
+            {"idx": 0, "cmd": "GET_INT 16b", "state": "normal"},
+            {"idx": 1, "cmd": "EQ magic 16b", "state": "normal"},
+            {"idx": 2, "cmd": "SKIP 8b", "state": "normal"},
+            {"idx": 3, "cmd": "GET_INT 24b", "state": "normal"}
+          ]
+        },
+        {
+          "label": "融合后执行流",
+          "role": "1 READ <= 64b",
+          "tone": "blue",
+          "entries": [
+            {"idx": 0, "cmd": "TEST_HEAP 聚合", "state": "committed"},
+            {"idx": 1, "cmd": "READ 64b 窗口", "state": "committed"},
+            {"idx": 2, "cmd": "EXTRACT + EQ", "state": "committed"},
+            {"idx": 3, "cmd": "DROP 8b 移位", "state": "committed"}
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "来源：OTP 29.2 jit/beam_jit_bs.cpp:106–253、366–521、jit/x86/instr_bs.cpp:2855–2960 与 PR #10126"
+}

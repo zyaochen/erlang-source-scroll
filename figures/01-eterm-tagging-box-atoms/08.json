@@ -1,0 +1,23 @@
+{
+  "type": "decision_tree",
+  "title": "外部文本转标识符选型树：白名单与二进制优先于动态原子",
+  "subtitle": "凡跨网络、文件或用户输入边界的文本，先判键集合是否编译期封闭，再选安全转换手段",
+  "badge": "防线选型",
+  "width": 1220,
+  "nodes": [
+    {"id": "q1", "kind": "question", "label": "键或标签集合是否在编译期完全封闭且数量有限？"},
+    {"id": "o_bin", "kind": "recommend", "label": "全程保留 UTF-8 Binary 作为 Map 键", "detail": "避免一切 *_to_atom 调用；Binary 受每进程 GC 回收，无全局表上限风险", "tone": "green"},
+    {"id": "q2", "kind": "question", "label": "是否能用显式模式匹配函数或白名单 Map 映射？"},
+    {"id": "o_match", "kind": "recommend", "label": "首选显式模式匹配白名单映射", "detail": "如 to_key(<<\"ok\">>) -> ok; 未知输入直接返回 error，零锁且杜绝拼装放大", "tone": "blue"},
+    {"id": "o_exist", "kind": "recommend", "label": "退而使用 *_to_existing_atom 并禁用前缀拼装", "detail": "binary_to_existing_atom/2 + try/catch badarg；确认目标模块已加载且不二次拼接新原子", "tone": "teal"},
+    {"id": "warn_safe", "kind": "antipattern", "label": "反模式：对不可信输入用 list_to_atom 或裸 binary_to_term", "detail": "即便传 [safe] 也只拦新 Atom，无法防护 ETF 解码器漏洞、大范围对象或 Struct 协议链", "tone": "red"}
+  ],
+  "edges": [
+    {"from": "q1", "to": "o_bin", "label": "否（开放集合 / 动态用户键）", "tone": "green"},
+    {"from": "q1", "to": "q2", "label": "是（固定协议字段 / 配置枚举）", "tone": "blue"},
+    {"from": "q2", "to": "o_match", "label": "是（推荐工程默认）", "tone": "blue"},
+    {"from": "q2", "to": "o_exist", "label": "否（需复用已有已加载原子）", "tone": "teal"},
+    {"from": "o_bin", "to": "warn_safe", "label": "高发误区", "tone": "red"}
+  ],
+  "note": "来源：OTP 29.2 external.c / erl_unicode.c、EEF Security WG 与 GHSA-7fjc-wcvc-vp96"
+}

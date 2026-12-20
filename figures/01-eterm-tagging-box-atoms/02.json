@@ -1,0 +1,90 @@
+{
+  "type": "log_tape",
+  "title": "64 位 Eterm 三级位标记：低 2/4/6 位划定全类型空间",
+  "subtitle": "利用 8 字节对齐空出的低位，将指针、立即数与堆头压进同一 64-bit UWord 机器字",
+  "badge": "位标记剖面",
+  "width": 1260,
+  "panels": [
+    {
+      "label": "(a) 一级 2-bit Primary Tag（bits 1..0）与二级 4-bit Immed1（bits 3..0）",
+      "replicas": [
+        {
+          "label": "00 HEADER",
+          "role": "仅现于堆对象首词",
+          "icon": "server",
+          "tone": "slate",
+          "commit_idx": 2,
+          "entries": [
+            {"idx": 1, "term": 58, "cmd": "Arity [63..6]", "state": "committed"},
+            {"idx": 2, "term": 4, "cmd": "Subtag [5..2]", "state": "committed"},
+            {"idx": 3, "term": 2, "cmd": "00 (Header)", "state": "pending"}
+          ]
+        },
+        {
+          "label": "01 LIST / 10 BOXED",
+          "role": "8B 对齐指针 + 低位",
+          "icon": "bolt",
+          "tone": "blue",
+          "commit_idx": 2,
+          "entries": [
+            {"idx": 1, "term": 61, "cmd": "Addr [63..3]", "state": "committed"},
+            {"idx": 2, "term": 1, "cmd": "Lit b2 (0x4)", "state": "conflict"},
+            {"idx": 3, "term": 2, "cmd": "01 / 10 Tag", "state": "committed"}
+          ]
+        },
+        {
+          "label": "11 IMMED1 (4-bit)",
+          "role": "PID / Port / Small",
+          "icon": "crown",
+          "tone": "green",
+          "commit_idx": 2,
+          "entries": [
+            {"idx": 1, "term": 60, "cmd": "60b Val/PID", "state": "committed"},
+            {"idx": 2, "term": 4, "cmd": "3/7/B/F", "state": "committed"}
+          ]
+        }
+      ],
+      "callout": "Small Int 取 0xF (1111) 使 is_both_small(x,y) 退化为 ((x & y) & 0xF) == 0xF；已知 Number 时 JIT 仅测 bit 0"
+    },
+    {
+      "label": "(b) 三级 6-bit Immed2（bits 5..0，隶属 1011 IMMED2 支路）",
+      "replicas": [
+        {
+          "label": "001011 ATOM",
+          "role": "0x0B（58-bit 索引）",
+          "icon": "crown",
+          "tone": "blue",
+          "commit_idx": 2,
+          "entries": [
+            {"idx": 1, "term": 58, "cmd": "Atom Index", "state": "committed"},
+            {"idx": 2, "term": 6, "cmd": "001011 0x0B", "state": "committed"}
+          ]
+        },
+        {
+          "label": "011011 CATCH",
+          "role": "0x1B（仅现于栈槽）",
+          "icon": "clock",
+          "tone": "amber",
+          "commit_idx": 2,
+          "entries": [
+            {"idx": 1, "term": 58, "cmd": "Catch Index", "state": "pending"},
+            {"idx": 2, "term": 6, "cmd": "011011 0x1B", "state": "committed"}
+          ]
+        },
+        {
+          "label": "111011 NIL",
+          "role": "0x3B（空列表 []）",
+          "icon": "server",
+          "tone": "teal",
+          "commit_idx": 2,
+          "entries": [
+            {"idx": 1, "term": 58, "cmd": "Zero [63..6]", "state": "committed"},
+            {"idx": 2, "term": 6, "cmd": "111011 0x3B", "state": "committed"}
+          ]
+        }
+      ],
+      "callout": "THE_NON_VALUE 借用 00 Header 编码（非调试模式为 0x0），与所有合法值隔离，同时充当 Cons 单元 GC 转发标记"
+    }
+  ],
+  "note": "来源：OTP 29.2 erts/emulator/beam/erl_term.h:55-91 & 261-381 与 jit/x86/instr_arith.cpp"
+}

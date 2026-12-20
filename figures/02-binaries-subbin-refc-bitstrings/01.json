@@ -1,0 +1,62 @@
+{
+  "type": "evolution_chain",
+  "title": "BEAM 二进制四代演进：从四结构体到小端 JIT",
+  "subtitle": "围绕 64 B 共享边界、原地追加与位串统一持续降低拷贝与 GC 成本（OTP R7–29.2）",
+  "badge": "演进链",
+  "width": 1240,
+  "cols": 4,
+  "steps": [
+    {
+      "era": "R7–R14",
+      "title": "经典四结构体模型",
+      "problem": "Share-Nothing 跨进程全量拷贝大二进制吞噬内存与带宽",
+      "breakthrough": "以 64 B 切分私有堆与全局 Refc 堆，配 ProcBin 与 MSO 清单",
+      "new_pain": "长寿进程滞留陈旧 ProcBin 引发堆外泄漏，拼接默认 O(N^2)",
+      "tone": "slate"
+    },
+    {
+      "era": "R15–OTP 25",
+      "title": "虚拟堆与可写追加",
+      "problem": "私有堆看不到堆外大对象，尾部拼接反复复制母块",
+      "breakthrough": "引入 virtual_heap 计费、wrt_bins 收缩与跨函数 Match Context 复用",
+      "new_pain": "四套结构体导致运行时分支繁复，跨调用返回切片仍有额外开销",
+      "tone": "amber"
+    },
+    {
+      "era": "OTP 26–27",
+      "title": "private_append 与三结构体统一",
+      "problem": "动态检查可写性仍有开销，ProcBin 与 SubBin/Match 状态割裂",
+      "breakthrough": "别名分析生成 private_append，PR #7828 统一为 ErlHeapBits/ErlSubBits/BinRef",
+      "new_pain": "每条 Refc 句柄由 7 词增至 9 词，vheap 计费变准暴露小包 GC 抖动",
+      "tone": "blue"
+    },
+    {
+      "era": "OTP 28–29.2",
+      "title": "寄存器累加与小端 JIT 优化",
+      "problem": "多段小端协议编解码逐段读写内存，难吃满 64-bit 寄存器宽度",
+      "breakthrough": "PR #10126 逆序合并 64-bit 小端段与窗口融合，+hmaxib 纳管堆外熔断",
+      "new_pain": "超过 64 B 的 Sub-binary 长期驻留仍会钉死整块父 Binary",
+      "tone": "green"
+    }
+  ],
+  "branches": [
+    {
+      "title": "低拷贝流水线路径",
+      "detail": "短生命周期进程解析 + Match Context 复用 + 尾部 private_append 摊销 O(N)",
+      "tone": "teal"
+    },
+    {
+      "title": "长期留存防钉死路径",
+      "detail": "提取 >64 B 字段写入 ETS 或长寿状态前调用 binary:copy/1 斩断父引用",
+      "tone": "purple"
+    }
+  ],
+  "sticky_notes": [
+    {
+      "title": "演进主线",
+      "text": "OTP 29.2 仍以 64 B 为私有堆边界，但 <=64 B 切片在 erts_build_sub_bitstring 中直接内联为 ErlHeapBits。",
+      "tone": "amber"
+    }
+  ],
+  "note": "来源：OTP 29.2 erl_bits.h、beam_jit_bs.cpp、PR #7828 与 PR #10126"
+}

@@ -1,0 +1,73 @@
+{
+  "type": "matrix_diff",
+  "title": "五类聚合容器横向对照：堆词、共享与更新拷贝各有边界",
+  "subtitle": "以 64-bit 立即数元素计堆词（1 词 = 8 B），均满足 BEAM 不可变与每进程堆隔离语义",
+  "badge": "五维对照",
+  "width": 1240,
+  "name_col_width": 190,
+  "name_col_title": "数据结构",
+  "columns": ["单实例堆词（N 项）", "查询复杂度", "单次更新拷贝词", "元数据共享与演进"],
+  "rows": [
+    {
+      "name": "List (Cons)",
+      "subtitle": "TAG_PRIMARY_LIST 0x1",
+      "badge": "顺序流",
+      "tone": "slate",
+      "cells": [
+        "2N 词（N=32 为 64 词）",
+        "O(N) 线性扫描；头读 O(1)",
+        "头插 2 词；左结合 ++ 拷全 LHS",
+        "不可变尾链零拷贝共享，适合队列/遍历"
+      ]
+    },
+    {
+      "name": "Tuple / 旧记录",
+      "subtitle": "ARITYVAL 0x0",
+      "badge": "随机读",
+      "tone": "amber",
+      "cells": [
+        "N+1 词（旧记录 N+2 词）",
+        "O(1) 指针偏移 ptr[ix]",
+        "setelement/3 整块拷 N+1 词",
+        "无动态键，旧记录改 .hrl 须重编全模块"
+      ]
+    },
+    {
+      "name": "Flatmap (<=32)",
+      "subtitle": "MAP_SUBTAG 0xB | 00",
+      "badge": "小字典",
+      "tone": "blue",
+      "cells": [
+        "非共享 4+2N；共享键 3+N",
+        "O(N) 扫描（N<=32 缓存友好）",
+        ":= 拷 3+N 词；=> 新键 2N+7 词",
+        "同构更新共享 keys 元组；OTP 26 改 Atom 索引序"
+      ]
+    },
+    {
+      "name": "16 路 HAMT (>32)",
+      "subtitle": "MAP_SUBTAG 0xB | 01/10/11",
+      "badge": "大字典",
+      "tone": "purple",
+      "cells": [
+        "约 (3.6~3.8)N 词（F=1.6~1.8）",
+        "O(log16 N)，64-bit 限 16 层",
+        "路径拷贝（N=1000 均值 42.6 词）",
+        "跨实例无法共享键；OTP 29 统一全接口迭代序"
+      ]
+    },
+    {
+      "name": "Native Record",
+      "subtitle": "OTP 29 RECORD 0x7",
+      "badge": "新原生",
+      "tone": "green",
+      "cells": [
+        "仅 2+N 词（N=33 为 35 词）",
+        "O(F) 匹配；JIT 内联模块校验",
+        "拷 2+N 词，复用字面量定义体",
+        "模块字面量全节点共享，支持封装与热升级（实验期）"
+      ]
+    }
+  ],
+  "note": "来源：OTP 29.2 erl_term.h / erl_map.h / erl_record.h / memory.html 与 calc/03.py"
+}

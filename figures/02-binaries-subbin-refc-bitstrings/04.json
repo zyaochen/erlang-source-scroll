@@ -1,0 +1,40 @@
+{
+  "type": "quorum_ring",
+  "title": "单条 128 B 切片即可跨进程钉死整块大二进制",
+  "subtitle": "堆外 Binary 仅在全部进程 BinRef 与 ETS 引用归零（refc == 0）后才归还 binary_alloc",
+  "badge": "共享所有权",
+  "width": 1160,
+  "body_height": 500,
+  "mode": "quorum",
+  "center_label": "1 MiB Binary",
+  "center_sub": "refc = 3 · binary_alloc",
+  "nodes": [
+    {"id": "parser", "label": "短寿解析进程", "tag": "已退出 · refc -1", "angle": -150, "tone": "green", "icon": "bolt"},
+    {"id": "worker", "label": "消费 Worker", "tag": "Minor GC 已清", "angle": -30, "tone": "teal", "icon": "server"},
+    {"id": "router", "label": "长寿路由进程", "tag": "老年代持有 128 B 切片", "angle": 35, "tone": "red", "icon": "crash"},
+    {"id": "ets", "label": "ETS 缓存表", "tag": "存 128 B 键 · 永不 GC", "angle": 145, "tone": "red", "icon": "crown"},
+    {"id": "copy_fix", "label": "binary:copy/1", "tag": "独立 224 B · 释放母块", "angle": 90, "tone": "blue", "icon": "clock"}
+  ],
+  "groups": [
+    {"label": "已释放引用（不阻止回收）", "members": ["parser", "worker"], "tone": "green"},
+    {"label": "滞留钉死集合（refc 无法归零）", "members": ["router", "ets"], "tone": "red"}
+  ],
+  "edges": [
+    {"from": "parser", "to": "router", "label": "传 128 B ErlSubBits (refc++)", "tone": "amber"},
+    {"from": "parser", "to": "ets", "label": "ets:insert 写入母 BinRef", "tone": "red"},
+    {"from": "router", "to": "copy_fix", "label": "留存前调用 binary:copy/1", "tone": "blue", "dashed": true}
+  ],
+  "side_notes": [
+    {
+      "title": "64 B 切分边界",
+      "text": "OTP 29.2 中 <=64 B 切片在 erts_build_sub_bitstring 自动转 ErlHeapBits，不钉母块；>=65 B 则钉死整块 1 MiB（65 B 放大 16,133.4x）。",
+      "tone": "amber"
+    },
+    {
+      "title": "诊断命令",
+      "text": "对比 byte_size(B) 与 binary:referenced_byte_size(B)，差值悬殊即命中 Sub-binary 钉死。",
+      "tone": "blue"
+    }
+  ],
+  "note": "来源：OTP 29.2 erl_bits.c:2635、erl_bif_binary.c:2508、copy.c:812 与 calc/02.py"
+}

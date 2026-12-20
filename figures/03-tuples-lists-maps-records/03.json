@@ -1,0 +1,32 @@
+{
+  "type": "quorum_ring",
+  "mode": "quorum",
+  "title": "共享键元组与规范记录定义把元数据开销摊薄到跨实例零复制",
+  "subtitle": "Flatmap 进程内共享 keys 元组；Native Record 跨全节点共享模块字面量定义体",
+  "badge": "共享拓扑",
+  "width": 1120,
+  "body_height": 460,
+  "nodes": [
+    {"id": "meta", "label": "共享元数据", "tag": "Keys / RecordDef", "angle": -90, "tone": "purple", "icon": "crown"},
+    {"id": "fm1", "label": "Flatmap #1", "tag": "仅 3+N 词", "angle": -18, "tone": "blue", "icon": "server"},
+    {"id": "fm2", "label": "Flatmap #2", "tag": ":= 复用 keys", "angle": 54, "tone": "blue", "icon": "server"},
+    {"id": "nr1", "label": "NatRec #1", "tag": "仅 2+N 词", "angle": 126, "tone": "green", "icon": "bolt"},
+    {"id": "nr2", "label": "NatRec #2", "tag": "全节点只读共享", "angle": 198, "tone": "green", "icon": "bolt"}
+  ],
+  "groups": [
+    {"label": "Flatmap 键共享域（N <= 32）", "members": ["meta", "fm1", "fm2"], "tone": "blue"},
+    {"label": "Native Record 定义共享域（全节点）", "members": ["meta", "nr1", "nr2"], "tone": "green"}
+  ],
+  "edges": [
+    {"from": "fm1", "to": "meta", "label": "mp->keys 共享", "tone": "blue", "curve": 18},
+    {"from": "nr2", "to": "meta", "label": "模块字面量定义", "tone": "green", "curve": -18}
+  ],
+  "side_notes": [
+    {
+      "title": "N=33 百万实例内存差",
+      "text": "Native Record 单实例仅 35 词（280 B），73 词定义体全节点只存一份；同规模 33 键 HAMT 无法共享键结构，单实例达 123 词（984 B）。",
+      "tone": "green"
+    }
+  ],
+  "note": "来源：OTP 29.2 erl_map.c:2059 / erl_record.h:43-71 / erl_record.c:106 与 calc/03.py"
+}

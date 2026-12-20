@@ -1,0 +1,28 @@
+{
+  "type": "state_machine",
+  "title": "Map 随键数在空表、Flatmap 与 HAMT 间自动升降",
+  "subtitle": "32 键边界双向可逆，但第 33 键重建与删回 32 键扁平化均会触发整表重分配",
+  "badge": "状态流转",
+  "width": 1120,
+  "row_height": 176,
+  "states": [
+    {"id": "empty", "label": "Empty Flatmap (N=0)", "sub": "3 词头，keys 指向全局空元组", "row": 0, "col": 0, "tone": "slate", "icon": "clock"},
+    {"id": "flat", "label": "Flatmap (1 <= N <= 32)", "sub": "有序键元组 + 连续值数组，共享 keys", "row": 0, "col": 1, "tone": "blue", "icon": "server"},
+    {"id": "hamt_bmp", "label": "HAMT Head Bitmap (N > 32)", "sub": "根节点位图未满（<16 分支）", "row": 1, "col": 1, "tone": "amber", "icon": "bolt"},
+    {"id": "hamt_arr", "label": "HAMT Head Array (满 16 槽)", "sub": "bitmap == 0xffff，18 词免 popcount", "row": 1, "col": 0, "tone": "green", "icon": "crown"}
+  ],
+  "transitions": [
+    {"from": "empty", "to": "flat", "label": "put 首键 (N=1)", "tone": "blue", "curve": -20},
+    {"from": "flat", "to": "empty", "label": "remove 末键 (N=0)", "tone": "slate", "style": "dashed", "curve": -20},
+    {"from": "flat", "to": "hamt_bmp", "label": "插入第 33 键 (升级重建)", "tone": "red", "curve": 28},
+    {"from": "hamt_bmp", "to": "flat", "label": "删除至 N <= 32 (扁平退化)", "tone": "teal", "style": "dashed", "curve": 28},
+    {"from": "hamt_bmp", "to": "hamt_arr", "label": "根位图置满 0xffff", "tone": "green", "curve": -22},
+    {"from": "hamt_arr", "to": "hamt_bmp", "label": "根分支删空降回位图", "tone": "amber", "style": "dashed", "curve": -22}
+  ],
+  "guards_title": "边界抖动与退化护栏（erl_map.c）",
+  "guards": [
+    "32 <-> 33 边界反复增删会在每一步触发全量 HAMT 重建与扁平排序，单次 35w <-> 123w 跳变",
+    "仅对已有键写入同值（*vs == value）时，Flatmap 与 HAMT 均走零拷贝快速返回原 map"
+  ],
+  "note": "来源：OTP 29.2 erl_map.c:2165 / 2755 / 2989 与 erl_map.h:96"
+}

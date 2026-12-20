@@ -1,0 +1,32 @@
+{
+  "type": "spacetime",
+  "title": "三类 Map 线上故障链路：碎片风暴、乱序哈希与构表卡死",
+  "subtitle": "分别源于 JIT 跳过堆检查（#11981）、ETF 解码先树后扁（#6496）与 YCF 宏未展开（#12383）",
+  "badge": "故障时序",
+  "width": 1200,
+  "lane_height": 94,
+  "nodes": [
+    {"id": "app", "label": "业务进程", "role": "紧密循环 / 解码 / 建表", "tone": "blue", "icon": "bolt"},
+    {"id": "jit", "label": "BeamAsm / YCF", "role": "单键更新 / 协作让出", "tone": "amber", "icon": "clock"},
+    {"id": "erts", "label": "erts_map / ETF", "role": "HAlloc / dec_term", "tone": "purple", "icon": "server"},
+    {"id": "fail", "label": "线上症状", "role": "退化 / 损坏 / 挂死", "tone": "red", "icon": "crash"}
+  ],
+  "events": [
+    {"node": "erts", "t": 2.4, "kind": "dot", "label": "#11981 每次循环挂堆碎片", "tone": "amber"},
+    {"node": "fail", "t": 3.5, "kind": "crash", "label": "8 键更新慢 4.18x", "tone": "red"},
+    {"node": "fail", "t": 6.6, "kind": "crash", "label": "#6496 maps:get 失踪", "tone": "red"},
+    {"node": "fail", "t": 9.4, "kind": "crash", "label": "#12383 进程永不退出", "tone": "red"}
+  ],
+  "messages": [
+    {"from": "app", "to": "jit", "t1": 0.4, "t2": 1.2, "label": "循环 M#{k := N}", "mono": true, "tone": "blue"},
+    {"from": "jit", "to": "erts", "t1": 1.3, "t2": 2.2, "label": "跳过堆检查直调 HAlloc", "tone": "amber"},
+    {"from": "app", "to": "erts", "t1": 4.3, "t2": 5.3, "label": "ETF 含未排小表键", "tone": "purple"},
+    {"from": "erts", "to": "fail", "t1": 5.4, "t2": 6.3, "label": "先算大表哈希后排小表", "tone": "red", "dashed": true},
+    {"from": "app", "to": "jit", "t1": 7.1, "t2": 8.0, "label": "from_list(20万+[x])", "mono": true, "tone": "blue"},
+    {"from": "jit", "to": "fail", "t1": 8.1, "t2": 9.1, "label": "YCF 漏展 BIF_ERROR", "tone": "red"}
+  ],
+  "callouts": [
+    {"node": "fail", "t": 6.2, "text": "#6521 改为自底向上排序修复；#11981 与 #12383 需跟进 OTP 补丁并在入口前置校验列表元素。", "side": "bottom", "tone": "green"}
+  ],
+  "note": "来源：GitHub erlang/otp #11981 (2026) / #6496 & #6521 (2022) / #12383 (2026)"
+}

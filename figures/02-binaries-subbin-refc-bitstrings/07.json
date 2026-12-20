@@ -1,0 +1,33 @@
+{
+  "type": "decision_tree",
+  "title": "二进制构造、切片留存与大负载解析的工程选型决策树",
+  "subtitle": "按生命周期与 64 B 边界分流，兼顾零拷贝吞吐与堆外内存可控",
+  "badge": "选型树",
+  "width": 1240,
+  "nodes": [
+    {"id": "q1", "kind": "question", "label": "场景是构造拼接，还是解析切片留存？", "detail": "先区分写路径与读留存路径", "tone": "blue"},
+    {"id": "q2", "kind": "question", "label": "拼接结果是否直接发往 Socket/文件 I/O？", "detail": "端口与 file/socket 原生支持 iolist", "tone": "teal"},
+    {"id": "r_iolist", "kind": "recommend", "label": "保持 iolist 零平铺直写", "detail": "避免中间大 Binary 分配与 realloc 拷贝，交给驱动 writev", "tone": "green"},
+    {"id": "q3", "kind": "question", "label": "必须产出单一连续 Binary 时的追加方向？", "detail": "决定是否命中 writable append", "tone": "blue"},
+    {"id": "r_append", "kind": "recommend", "label": "单变量尾部追加 <<Acc/binary, Chunk/binary>>", "detail": "命中 private_append；10,000x1 KiB 写放大仅 2.64x", "tone": "green"},
+    {"id": "a_prepend", "kind": "antipattern", "label": "反模式：头插或保留旧 Acc 别名", "detail": "退化为 O(N^2)，10,000x1 KiB 拷贝 47.69 GiB", "tone": "red"},
+    {"id": "q4", "kind": "question", "label": "提取切片会进入 ETS 或长寿进程状态吗？", "detail": "短寿进程随退出自动释放", "tone": "amber"},
+    {"id": "r_short", "kind": "recommend", "label": "短寿进程直接切片 + Match Context 复用", "detail": "配 +bin_opt_info 校验零分配；退出即归还全部 BinRef", "tone": "green"},
+    {"id": "q5", "kind": "question", "label": "留存切片是否严格 <= 64 B？", "detail": "OTP 29.2 erts_build_sub_bitstring 切分点", "tone": "amber"},
+    {"id": "r_heap", "kind": "recommend", "label": "<= 64 B 自动转 ErlHeapBits", "detail": "零堆外占用，无需额外 binary:copy/1", "tone": "teal"},
+    {"id": "r_copy", "kind": "recommend", "label": "> 64 B 留存前调用 binary:copy/1", "detail": "斩断父引用；128 B 仅耗 2.0 归约，节省 99.98% 堆外内存", "tone": "green"}
+  ],
+  "edges": [
+    {"from": "q1", "to": "q2", "label": "构造/拼接", "tone": "blue"},
+    {"from": "q1", "to": "q4", "label": "解析/留存", "tone": "amber"},
+    {"from": "q2", "to": "r_iolist", "label": "是（I/O）", "tone": "green"},
+    {"from": "q2", "to": "q3", "label": "否（需连续 Binary）", "tone": "blue"},
+    {"from": "q3", "to": "r_append", "label": "独占尾部追加", "tone": "green"},
+    {"from": "q3", "to": "a_prepend", "label": "头插 / 多引用", "tone": "red"},
+    {"from": "q4", "to": "r_short", "label": "否（短寿解析）", "tone": "green"},
+    {"from": "q4", "to": "q5", "label": "是（长期留存）", "tone": "amber"},
+    {"from": "q5", "to": "r_heap", "label": "是（<= 64 B）", "tone": "teal"},
+    {"from": "q5", "to": "r_copy", "label": "否（>= 65 B）", "tone": "green"}
+  ],
+  "note": "来源：OTP 29.2 erl_bits.c、beam_ssa_bsm.erl、erl_bif_binary.c 与 calc/02.py"
+}

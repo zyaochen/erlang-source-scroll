@@ -1,0 +1,27 @@
+{
+  "type": "decision_tree",
+  "title": "BEAM 聚合容器选型四问：先看键集合与规模，再定结构",
+  "subtitle": "按顺序流、固定字段、动态键规模与跨模块封装逐层收敛，避开 32 键悬崖与整块拷贝",
+  "badge": "选型树",
+  "width": 1200,
+  "nodes": [
+    {"id": "q1", "kind": "question", "label": "访问模式是顺序构造/流式消费，还是按键/下标查找？"},
+    {"id": "o_list", "kind": "recommend", "label": "List（头插 + lists:reverse/1）", "detail": "每元素 2 词，O(1) 共享尾链；禁止在循环中左结合使用 ++ 追加", "tone": "blue"},
+    {"id": "q2", "kind": "question", "label": "字段集合是否在编译期基本固定，且追求紧凑内存？"},
+    {"id": "q3", "kind": "question", "label": "键数是否稳定 <= 32，且允许同构共享键元组？"},
+    {"id": "o_nat", "kind": "recommend", "label": "OTP 29 Native Record（或模块内 Tuple）", "detail": "单实例仅 2+N 词且全节点共享定义体；生产若需稳定 ABI 可暂用模块内旧记录或 2–8 元 Tuple", "tone": "green"},
+    {"id": "o_flat", "kind": "recommend", "label": "Flatmap（始终全量建键 + 优先 := 更新）", "detail": "共享 keys 元组后单实例 3+N 词，勿跨越 32 键红线，勿依赖未定义遍历序", "tone": "teal"},
+    {"id": "o_hamt", "kind": "recommend", "label": "16 路 HAMT（>32 键动态大字典）", "detail": "N=1000 更新均值仅拷 42.6 词；需有序输出时显式用 maps:iterator/2", "tone": "purple"},
+    {"id": "warn", "kind": "antipattern", "label": "反模式：拿大 Tuple 做高频 setelement 或让百万小表跨 33 键", "detail": "前者 N=1000 触发 23.48x 拷贝放大，后者令百万会话堆内存从 267 MiB 跳至 938 MiB", "tone": "red"}
+  ],
+  "edges": [
+    {"from": "q1", "to": "o_list", "label": "顺序流式", "tone": "blue"},
+    {"from": "q1", "to": "q2", "label": "按键/下标", "tone": "blue"},
+    {"from": "q2", "to": "o_nat", "label": "固定字段", "tone": "green"},
+    {"from": "q2", "to": "q3", "label": "动态键集", "tone": "amber"},
+    {"from": "q3", "to": "o_flat", "label": "是（<=32 键）", "tone": "teal"},
+    {"from": "q3", "to": "o_hamt", "label": "否（>32 键）", "tone": "purple"},
+    {"from": "o_hamt", "to": "warn", "label": "避坑红线", "tone": "red"}
+  ],
+  "note": "来源：OTP 29.2 Efficiency Guide Maps/Common Caveats / EEP 79 与 calc/03.py"
+}

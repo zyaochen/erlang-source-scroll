@@ -1,0 +1,97 @@
+{
+  "type": "log_tape",
+  "title": "16 路 HAMT 用位图压缩与路径拷贝换取大表对数更新",
+  "subtitle": "每层耗 4 bit 哈希，16-bit bitmap 经 popcount 映射紧凑槽位，16 层耗尽落入碰撞元组",
+  "badge": "HAMT 剖面",
+  "width": 1180,
+  "panels": [
+    {
+      "label": "(a) 四类 HAMT 节点头（MAP_SUBTAG 0xB，高 16 位存 16-bit bitmap）与叶子 Cons Cell",
+      "replicas": [
+        {
+          "label": "Head Bitmap",
+          "role": "mtype=11, 2+k 词",
+          "icon": "crown",
+          "tone": "blue",
+          "commit_idx": 4,
+          "entries": [
+            {"idx": 0, "term": 0, "cmd": "hdr(bmp16|11)", "state": "committed"},
+            {"idx": 1, "term": 0, "cmd": "size=33", "state": "committed"},
+            {"idx": 2, "term": 0, "cmd": "slot0->Leaf/Node", "state": "committed"},
+            {"idx": 3, "term": 0, "cmd": "slot(k-1)", "state": "pending"}
+          ]
+        },
+        {
+          "label": "Head Array",
+          "role": "mtype=10, 满 18 词",
+          "icon": "server",
+          "tone": "green",
+          "commit_idx": 4,
+          "entries": [
+            {"idx": 0, "term": 1, "cmd": "hdr(0xffff|10)", "state": "committed"},
+            {"idx": 1, "term": 1, "cmd": "size=1000", "state": "committed"},
+            {"idx": 2, "term": 1, "cmd": "slot[0..15] 直索", "state": "committed"}
+          ]
+        },
+        {
+          "label": "Node Bitmap",
+          "role": "mtype=01, 1+k 词",
+          "icon": "bolt",
+          "tone": "teal",
+          "commit_idx": 3,
+          "entries": [
+            {"idx": 0, "term": 2, "cmd": "hdr(bmp16|01)", "state": "committed"},
+            {"idx": 1, "term": 2, "cmd": "popcount 槽 0", "state": "committed"},
+            {"idx": 2, "term": 2, "cmd": "Leaf [K|V] 2 词", "state": "committed"}
+          ]
+        },
+        {
+          "label": "Collision Node",
+          "role": "深度 16, 普通元组",
+          "icon": "clock",
+          "tone": "amber",
+          "commit_idx": 3,
+          "entries": [
+            {"idx": 0, "term": 3, "cmd": "ARITYVAL(k)", "state": "conflict"},
+            {"idx": 1, "term": 3, "cmd": "[K1|V1] 有序", "state": "committed"},
+            {"idx": 2, "term": 3, "cmd": "[K2|V2] 有序", "state": "committed"}
+          ]
+        }
+      ],
+      "callout": "slot = popcount(hval & ((1 << ix) - 1))：空槽位不占堆词；1000 键表总计 3,712 词（F=1.71）"
+    },
+    {
+      "label": "(b) 两阶段路径拷贝（insert_down 算总词 + 一次 HAlloc + insert_up 仅拷沿途节点）",
+      "replicas": [
+        {
+          "label": "旧 1000 键 HAMT",
+          "role": "平均深 3.21 层",
+          "icon": "server",
+          "tone": "blue",
+          "commit_idx": 4,
+          "entries": [
+            {"idx": 1, "term": 0, "cmd": "Root (18w)", "state": "committed"},
+            {"idx": 2, "term": 0, "cmd": "L1 Node (10w)", "state": "committed"},
+            {"idx": 3, "term": 0, "cmd": "L2 Node (5w)", "state": "committed"},
+            {"idx": 4, "term": 0, "cmd": "其他 15 分支共享", "state": "pending"}
+          ]
+        },
+        {
+          "label": "单键更新新版本",
+          "role": "均值仅拷 42.6 词",
+          "icon": "bolt",
+          "tone": "green",
+          "commit_idx": 4,
+          "entries": [
+            {"idx": 1, "term": 1, "cmd": "新 Root", "state": "conflict"},
+            {"idx": 2, "term": 1, "cmd": "新 L1 Node", "state": "conflict"},
+            {"idx": 3, "term": 1, "cmd": "新 L2 Node", "state": "conflict"},
+            {"idx": 4, "term": 1, "cmd": "新 Leaf [K|V'] 2w", "state": "committed"}
+          ]
+        }
+      ],
+      "callout": "1000 键单次更新均值拷 42.6 词，较同规模 Tuple setelement/3（1001 词）减少 23.48x"
+    }
+  ],
+  "note": "来源：OTP 29.2 erl_map.h:142-243 / erl_map.c:2424-2792 与 calc/03.py"
+}
