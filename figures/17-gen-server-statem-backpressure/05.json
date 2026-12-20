@@ -1,0 +1,74 @@
+{
+  "type": "log_tape",
+  "title": "gen_statem 三队列推移：暂存反序回灌",
+  "subtitle": "状态切换时 postponed 经 lists:reverse 恢复 FIFO 插在余下事件前，next_event 居最前，t0q 待 Q 清空后执行",
+  "badge": "第 3 章 · 事件优先级",
+  "width": 1160,
+  "panels": [
+    {
+      "label": "帧 1 · 状态 locked：收到两笔不适配事件并标记 postpone（头插逆序压栈）",
+      "replicas": [
+        {
+          "label": "事件队 Q",
+          "role": "待立即处理",
+          "tone": "blue",
+          "entries": [
+            {"idx": 1, "cmd": "{call,C1} open", "state": "conflict"},
+            {"idx": 2, "cmd": "{call,C2} read", "state": "conflict"}
+          ]
+        },
+        {
+          "label": "postponed 栈",
+          "role": "后进先出存储",
+          "tone": "amber",
+          "entries": [
+            {"idx": 1, "cmd": "C2 read (栈顶)", "state": "normal"},
+            {"idx": 2, "cmd": "C1 open (栈底)", "state": "normal"}
+          ]
+        },
+        {
+          "label": "t0q 零毫秒队",
+          "role": "Q 空后派发",
+          "tone": "teal",
+          "entries": [
+            {"idx": 1, "cmd": "(空)", "state": "ghost"}
+          ]
+        }
+      ],
+      "callout": "同一状态下保留事件不触发重放；若误在无限自环里持续 postpone 将令进程内存无限累积。"
+    },
+    {
+      "label": "帧 2 · 收到 unlock 切往 unlocked：同时返回 next_event 与 0 ms 定时动作",
+      "replicas": [
+        {
+          "label": "事件队 Q（重组后）",
+          "role": "最高执行优先级",
+          "tone": "green",
+          "entries": [
+            {"idx": 1, "cmd": "next_event audit", "state": "committed"},
+            {"idx": 2, "cmd": "{call,C1} open", "state": "committed"},
+            {"idx": 3, "cmd": "{call,C2} read", "state": "committed"}
+          ]
+        },
+        {
+          "label": "postponed 栈",
+          "role": "切换清空",
+          "tone": "slate",
+          "entries": [
+            {"idx": 1, "cmd": "(已反序回灌 Q)", "state": "ghost"}
+          ]
+        },
+        {
+          "label": "t0q 零毫秒队",
+          "role": "Q 清空后接续",
+          "tone": "teal",
+          "entries": [
+            {"idx": 1, "cmd": "state_timeout 0", "state": "normal"}
+          ]
+        }
+      ],
+      "callout": "严格执行序：next_event（队列最前） → 反序恢复 FIFO 的 postponed → 原队列余项 → t0q → 外部 receive 邮箱。"
+    }
+  ],
+  "note": "来源：OTP 29.2 lib/stdlib/src/gen_statem.erl:4311-4420, 4587-4596, 4748-4800。"
+}

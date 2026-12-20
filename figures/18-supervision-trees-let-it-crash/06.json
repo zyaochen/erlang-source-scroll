@@ -1,0 +1,33 @@
+{
+  "type": "quorum_ring",
+  "mode": "quorum",
+  "title": "OTP 24 自动收敛域：重要子进程退场触发子树关停",
+  "subtitle": "动态会话子树以 significant 标定生命周期主责进程，退出后向上级 temporary 监督者干净摘除",
+  "badge": "故障与收敛域",
+  "width": 1160,
+  "body_height": 470,
+  "nodes": [
+    {"id": "top", "label": "Pool Sup", "tag": "simple + temp", "angle": -90, "tone": "blue", "icon": "crown"},
+    {"id": "mid", "label": "Conn Sup", "tag": "any_significant", "angle": -18, "tone": "purple", "icon": "crown"},
+    {"id": "sig", "label": "Conn Worker", "tag": "significant=true", "angle": 54, "tone": "red", "icon": "bolt"},
+    {"id": "aux1", "label": "Reader Aux", "tag": "significant=false", "angle": 126, "tone": "green", "icon": "server"},
+    {"id": "aux2", "label": "Metrics Aux", "tag": "significant=false", "angle": 198, "tone": "green", "icon": "server"}
+  ],
+  "groups": [
+    {"label": "自动收敛子树（Conn Sup）", "members": ["mid", "sig", "aux1", "aux2"], "tone": "purple"},
+    {"label": "陪停辅助进程", "members": ["aux1", "aux2"], "tone": "green"}
+  ],
+  "edges": [
+    {"from": "top", "to": "mid", "label": "restart=temporary", "tone": "blue", "curve": 14},
+    {"from": "sig", "to": "mid", "label": "normal/异常退出", "tone": "red", "curve": 18},
+    {"from": "mid", "to": "aux1", "label": "逆序停全子树", "tone": "amber", "dashed": true, "curve": -14}
+  ],
+  "side_notes": [
+    {
+      "title": "EEP 56 三条红线",
+      "text": "1) permanent 子进程禁止 significant=true；2) simple_one_for_one 禁止启用 auto_shutdown；3) 兄弟崩溃连带停掉 temporary 重要子进程不触发自动关停。",
+      "tone": "amber"
+    }
+  ],
+  "note": "来源：OTP 29.2 supervisor.erl:1446-1470, 2080-2085, 2207-2215 与 EEP 56"
+}

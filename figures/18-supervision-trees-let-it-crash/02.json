@@ -1,0 +1,82 @@
+{
+  "type": "log_tape",
+  "title": "监督进程双结构布局：逆序列表与动态子进程映射",
+  "subtitle": "children_map 每次遍历用 [Id|Acc] 自然翻转顺序，simple_one_for_one 另建 dynamics Map",
+  "badge": "状态剖面",
+  "width": 1160,
+  "panels": [
+    {
+      "label": "(a) 静态策略 children = {Ids, Db}：启动顺序经 children_map 翻转后常驻为终止逆序",
+      "replicas": [
+        {
+          "label": "check_startspec",
+          "role": "启动正序",
+          "icon": "server",
+          "tone": "blue",
+          "commit_idx": 4,
+          "entries": [
+            {"idx": 1, "term": 1, "cmd": "C1 (perm)", "state": "committed"},
+            {"idx": 2, "term": 2, "cmd": "C2 (perm)", "state": "committed"},
+            {"idx": 3, "term": 3, "cmd": "C3 (tran)", "state": "committed"},
+            {"idx": 4, "term": 4, "cmd": "C4 (temp)", "state": "committed"}
+          ]
+        },
+        {
+          "label": "#state.children",
+          "role": "常驻终止逆序",
+          "icon": "crown",
+          "tone": "green",
+          "commit_idx": 4,
+          "entries": [
+            {"idx": 1, "term": 4, "cmd": "C4 (最先停)", "state": "committed"},
+            {"idx": 2, "term": 3, "cmd": "C3", "state": "committed"},
+            {"idx": 3, "term": 2, "cmd": "C2", "state": "committed"},
+            {"idx": 4, "term": 1, "cmd": "C1 (最后停)", "state": "committed"}
+          ]
+        }
+      ],
+      "callout": "terminate_children 遍历常驻逆序并再翻回正序，随即交由 start_children 正序重启并翻回逆序"
+    },
+    {
+      "label": "(b) simple_one_for_one dynamics 存储分化 + restarts 单调秒级窗口",
+      "replicas": [
+        {
+          "label": "dynamics (maps)",
+          "role": "perm/tran 存参数",
+          "icon": "server",
+          "tone": "amber",
+          "commit_idx": 2,
+          "entries": [
+            {"idx": 1, "term": 1, "cmd": "Pid1 => Args1", "state": "committed"},
+            {"idx": 2, "term": 2, "cmd": "{restarting,P2}", "state": "conflict"}
+          ]
+        },
+        {
+          "label": "dynamics (mapsets)",
+          "role": "temp 丢参数省内存",
+          "icon": "server",
+          "tone": "teal",
+          "commit_idx": 2,
+          "entries": [
+            {"idx": 1, "term": 1, "cmd": "PidA => []", "state": "committed"},
+            {"idx": 2, "term": 2, "cmd": "PidB => []", "state": "committed"}
+          ]
+        },
+        {
+          "label": "#state.restarts",
+          "role": "monotonic(second)",
+          "icon": "clock",
+          "tone": "red",
+          "commit_idx": 2,
+          "entries": [
+            {"idx": 1, "term": 15, "cmd": "Now=15 (T=5)", "state": "conflict"},
+            {"idx": 2, "term": 10, "cmd": "R2=10 (>=5)", "state": "committed"},
+            {"idx": 3, "term": 5, "cmd": "R1=5 (>=5 仍计)", "state": "conflict"}
+          ]
+        }
+      ],
+      "callout": "temporary 丢弃启动参数防内存滞留；can_restart 判 Restart < Now - P，5/10/15 s 间隔恰触 I=2/P=10 熔断"
+    }
+  ],
+  "note": "来源：OTP 29.2 supervisor.erl:467-486, 1951-1965, 2260-2290, 2501-2540 与 calc/18.py"
+}

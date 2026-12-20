@@ -1,0 +1,31 @@
+{
+  "type": "spacetime",
+  "title": "停止逆序与重启正序：尾部切片与失败退避时序",
+  "subtitle": "rest_for_one 用 split_child 切出右侧后缀逆序关停，重启失败不死循环而 cast 退让",
+  "badge": "时序漫话",
+  "width": 1160,
+  "lane_height": 88,
+  "nodes": [
+    {"id": "sup", "label": "Supervisor", "role": "gen_server 协调者", "tone": "blue", "icon": "crown"},
+    {"id": "c3", "label": "Child C3", "role": "故障子进程", "tone": "red", "icon": "server"},
+    {"id": "c4", "label": "Child C4", "role": "右侧依赖项", "tone": "amber", "icon": "server"},
+    {"id": "c5", "label": "Child C5", "role": "末尾依赖项", "tone": "green", "icon": "server"}
+  ],
+  "events": [
+    {"node": "c3", "t": 1.0, "kind": "crash", "label": "C3 异常崩溃", "tone": "red"},
+    {"node": "sup", "t": 2.2, "kind": "dot", "label": "add_restart + split_child", "tone": "blue"},
+    {"node": "c5", "t": 4.2, "kind": "dot", "label": "C5 先停 (逆序)", "tone": "green"},
+    {"node": "c4", "t": 5.8, "kind": "dot", "label": "C4 后停 (逆序)", "tone": "amber"},
+    {"node": "sup", "t": 8.6, "kind": "dot", "label": "置 {restarting,Old} + cast 重试", "tone": "purple"}
+  ],
+  "messages": [
+    {"from": "c3", "to": "sup", "t1": 1.1, "t2": 1.9, "label": "{'EXIT', C3, Reason}", "mono": true, "tone": "red"},
+    {"from": "sup", "to": "c5", "t1": 2.8, "t2": 3.8, "label": "monitor + exit(shutdown)", "mono": true, "tone": "green"},
+    {"from": "sup", "to": "c4", "t1": 4.5, "t2": 5.4, "label": "monitor + exit(shutdown)", "mono": true, "tone": "amber"},
+    {"from": "sup", "to": "c3", "t1": 6.4, "t2": 7.3, "label": "start_link(C3) -> {error,E}", "mono": true, "tone": "red", "dashed": true}
+  ],
+  "callouts": [
+    {"node": "sup", "t": 8.2, "text": "失败时发送 try_again_restart 异步 cast 回到 gen_server 循环，避免阻塞 terminate/status 控制请求，且下次重试继续计入 intensity。", "side": "bottom", "tone": "purple"}
+  ],
+  "note": "来源：OTP 29.2 supervisor.erl:1472-1569, 1841-1851"
+}

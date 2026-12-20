@@ -1,0 +1,43 @@
+{
+  "type": "evolution_chain",
+  "title": "BEAM 热代码演化四代：从全局停顿加载到无锁原子切版",
+  "subtitle": "每代迭代都在消除全节点阻塞点、缩小强杀范围与封堵路径遮蔽（OTP R1–29.2）",
+  "badge": "演进链",
+  "width": 1240,
+  "cols": 4,
+  "steps": [
+    {
+      "era": "R1–R15",
+      "title": "停机模式代码加载",
+      "problem": "多核 SMP 下更新导出表与模块表需防并发读冲突",
+      "breakthrough": "单线程应急制动暂停全部调度器，原地改写双代槽位",
+      "new_pain": "核数越多全节点 STW 停顿越长，热升级反而抖动尾延迟",
+      "tone": "slate"
+    },
+    {
+      "era": "R16B (2013)",
+      "title": "三代代码索引无锁提交",
+      "problem": "消除热加载全局停顿，同时保持外部调用零读锁零屏障",
+      "breakthrough": "复制 3 套代码访问结构，借 Thread Progress 原子切换索引",
+      "new_pain": "Purge 仍按广义引用强杀持有旧 Fun 与旧字面量的进程",
+      "tone": "amber"
+    },
+    {
+      "era": "OTP 19–20",
+      "title": "并发清理与字面量搬家",
+      "problem": "仅持旧字面量或旧 Fun 也被强杀，误伤长寿业务进程",
+      "breakthrough": "拆分 erts_code_purger 与字面量清理器，仅强杀直接代码引用",
+      "new_pain": "大字面量区触发整区按序膨胀，且高并发加载仍受双队列竞态困扰",
+      "tone": "blue"
+    },
+    {
+      "era": "OTP 26–29.2",
+      "title": "单队列与路径后移加固",
+      "problem": "并发客户端预加载与 CWD 首位路径带来竞态与遮蔽风险",
+      "breakthrough": "统一 code_server 单队列，OTP 29 将当前目录移至代码路径末尾",
+      "new_pain": "容器时代与不可变发布并存，需按连接状态与接口变更审慎选型",
+      "tone": "green"
+    }
+  ],
+  "note": "来源：OTP 29.2 CodeLoading.md、code_ix.c、erts_code_purger.erl、PR #8744 与 OTP-19842 (bf8ddaee5f)"
+}

@@ -1,0 +1,61 @@
+{
+  "type": "matrix_diff",
+  "title": "四种重启策略横向对照：爆炸半径与停机耗时分化",
+  "subtitle": "8 子进程流水线 C3 崩溃（停 250 ms/启 150 ms）与 1000 动态进程关停实算对照",
+  "badge": "硬核对照",
+  "width": 1280,
+  "name_col_width": 196,
+  "name_col_title": "重启策略",
+  "columns": ["受波及范围与顺序", "8 进程 C3 崩溃停机", "单兄弟挂死 5 s 后耗时", "动态关停与适用约束"],
+  "rows": [
+    {
+      "name": "one_for_one",
+      "subtitle": "默认策略",
+      "badge": "爆炸半径 12.5%",
+      "tone": "green",
+      "cells": [
+        "仅重启 C3，其余 7 兄弟零中断",
+        "150 ms（1.00x 基线）",
+        "150 ms（不受兄弟关停影响）",
+        "支持 auto_shutdown；默认 hibernate_after=1000 ms"
+      ]
+    },
+    {
+      "name": "rest_for_one",
+      "subtitle": "单向流水线依赖",
+      "badge": "爆炸半径 75.0%",
+      "tone": "blue",
+      "cells": [
+        "逆序停 C8..C4（5 个），正序启 C3..C8（6 个）",
+        "2,150 ms（14.33x 基线）",
+        "6,900 ms（1 兄弟触 5 s 强杀）",
+        "串行关停；兄弟死致 temporary significant 被停不触发收敛"
+      ]
+    },
+    {
+      "name": "one_for_all",
+      "subtitle": "强耦合共生组",
+      "badge": "爆炸半径 100%",
+      "tone": "amber",
+      "cells": [
+        "逆序停全部 7 存活兄弟，正序重启 8 个",
+        "2,950 ms（19.67x 基线）",
+        "7,700 ms（全组陪停等 5 s）",
+        "串行关停；任意一员频繁崩溃即拖垮全组吞吐"
+      ]
+    },
+    {
+      "name": "simple_one_for_one",
+      "subtitle": "同构动态子进程池",
+      "badge": "并行关停 59.5x",
+      "tone": "purple",
+      "cells": [
+        "单规格动态实例，仅按 Pid 终止与重启",
+        "1000 进程正常并行关停仅 0.05 s（串行需 50.00 s）",
+        "5% 挂死 5 s 并行仅 5.00 s（串行需 297.50 s）",
+        "禁用 auto_shutdown，默认不休眠，单监督者易成热点"
+      ]
+    }
+  ],
+  "note": "来源：OTP 29.2 supervisor.erl:1493-1794 与 calc/18.py 算例复算"
+}

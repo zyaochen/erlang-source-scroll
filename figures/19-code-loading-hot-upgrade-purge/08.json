@@ -1,0 +1,25 @@
+{
+  "type": "decision_tree",
+  "title": "热升级与不可变发布选型树：先判有状态连接与接口变更",
+  "subtitle": "按重连风暴承受度、状态结构是否演化及变更范围逐层收敛，避开硬 Purge 强杀与挂起雪崩",
+  "badge": "选型决策",
+  "width": 1240,
+  "nodes": [
+    {"id": "q1", "kind": "question", "label": "是否承载海量长连接或内存状态，且重连风暴不可接受？"},
+    {"id": "o_bg", "kind": "recommend", "label": "优先不可变镜像蓝绿或分批滚动重启", "detail": "零 Purge/字面量风险，完整验证初始化路径，回滚确定性强", "tone": "green"},
+    {"id": "q2", "kind": "question", "label": "此次变更是否仅涉无状态函数修复（不改 State / 监督树）？"},
+    {"id": "o_hot", "kind": "recommend", "label": "受控单模块热重载（禁直接硬 purge）", "detail": "先 soft_purge 门禁，确认全限定调用切版并同步入镜像防重启丢补丁", "tone": "blue"},
+    {"id": "q3", "kind": "question", "label": "是否具备全链路 appup/relup 自动化演练与同版本补丁约束？"},
+    {"id": "o_relup", "kind": "recommend", "label": "小版本 relup 热升 + 限分片挂起窗", "detail": "清 data/patches 遮蔽，严控串行 sys:suspend 低于 5s 超时阈值", "tone": "teal"},
+    {"id": "warn", "kind": "antipattern", "label": "反模式：跨大版本手写 relup 或线上连敲 c:l/1", "detail": "连载三次必触发硬 purge 强杀进程；无原地回滚易留脏状态", "tone": "red"}
+  ],
+  "edges": [
+    {"from": "q1", "to": "o_bg", "label": "否（可平滑摘流重连）", "tone": "green"},
+    {"from": "q1", "to": "q2", "label": "是（百万长连接保活）", "tone": "blue"},
+    {"from": "q2", "to": "o_hot", "label": "是（纯逻辑热修）", "tone": "blue"},
+    {"from": "q2", "to": "q3", "label": "否（需改 State / 协议）", "tone": "amber"},
+    {"from": "q3", "to": "o_relup", "label": "是（仅限补丁级跳转）", "tone": "teal"},
+    {"from": "q3", "to": "warn", "label": "否（缺演练或跨版本）", "tone": "red"}
+  ],
+  "note": "来源：OTP 29.2 code.erl、sys.erl、EMQX PR #17593 与 RabbitMQ Upgrade Guide"
+}

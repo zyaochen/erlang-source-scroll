@@ -1,0 +1,31 @@
+{
+  "type": "state_machine",
+  "title": "子进程重启与关停状态机：三类策略与两段式强杀",
+  "subtitle": "退出原因结合 restart 类型决定重启或移除；shutdown 先 monitor 防 unlink 挂死",
+  "badge": "状态机涂鸦",
+  "width": 1160,
+  "row_height": 172,
+  "states": [
+    {"id": "run", "label": "Running", "sub": "子进程存活并链接监督者", "row": 0, "col": 0, "tone": "green", "icon": "server"},
+    {"id": "decide", "label": "do_restart/3", "sub": "按类型与退出原因分流", "row": 0, "col": 1, "tone": "blue", "icon": "crown"},
+    {"id": "budget", "label": "add_restart/1", "sub": "滑动窗口检验 intensity", "row": 0, "col": 2, "tone": "amber", "icon": "clock"},
+    {"id": "retrying", "label": "{restarting,Pid}", "sub": "cast try_again_restart", "row": 1, "col": 2, "tone": "purple", "icon": "bolt"},
+    {"id": "removed", "label": "del_child + 收敛", "sub": "移除记录并判 auto_shutdown", "row": 1, "col": 1, "tone": "slate", "icon": "server"},
+    {"id": "meltdown", "label": "Sup Shutdown", "sub": "逆序停全树并上报 shutdown", "row": 1, "col": 0, "tone": "red", "icon": "crash"}
+  ],
+  "transitions": [
+    {"from": "run", "to": "decide", "label": "'EXIT' 信号抵达", "tone": "blue", "curve": -16},
+    {"from": "decide", "to": "budget", "label": "permanent 或 transient 异常", "tone": "amber", "curve": -16},
+    {"from": "decide", "to": "removed", "label": "temporary 或 normal/shutdown", "tone": "slate", "curve": 18},
+    {"from": "budget", "to": "retrying", "label": "启动失败", "tone": "purple", "curve": 24},
+    {"from": "retrying", "to": "budget", "label": "下轮 cast 再扣预算", "tone": "purple", "style": "dashed", "curve": 64},
+    {"from": "budget", "to": "meltdown", "label": "超过 intensity/period", "tone": "red", "curve": 36},
+    {"from": "removed", "to": "meltdown", "label": "命中 significant 自动关停", "tone": "red", "style": "dashed", "curve": 18}
+  ],
+  "guards_title": "shutdown/1 两段式关停护栏（supervisor.erl:1609-1686）",
+  "guards": [
+    "先 monitor 再发 exit(Pid, shutdown)，防子进程主动 unlink(Sup) 导致永远等不到 'EXIT'",
+    "超时 Time ms（worker 默认 5000，supervisor 必为 infinity）后降级 exit(Pid, kill) 并 unlink_flush 清残余信号"
+  ],
+  "note": "来源：OTP 29.2 supervisor.erl:1418-1686"
+}

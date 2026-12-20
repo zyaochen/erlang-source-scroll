@@ -1,0 +1,35 @@
+{
+  "type": "state_machine",
+  "title": "gen_server 四态流转：续算优先与零参休眠",
+  "subtitle": "OTP 29.2 loop/4 与 loop/5 分派路径：continue 零邮箱插队、start_timer 定时、erlang:hibernate/0 保留栈瘦身",
+  "badge": "第 2 章 · 主循环",
+  "width": 1180,
+  "row_height": 185,
+  "states": [
+    {"id": "init", "label": "init_it 启动", "sub": "注册名 → Mod:init/1\ninit_ack / init_fail", "row": 0, "col": 0, "tone": "slate", "icon": "crown"},
+    {"id": "cont", "label": "handle_continue", "sub": "不查邮箱直接同步续算\n可链式续算或转入等待", "row": 0, "col": 1, "tone": "blue", "icon": "bolt"},
+    {"id": "recv", "label": "loop receive 等待", "sub": "after hibernate_after / Time\n收到非匹配消息取消 Timer", "row": 0, "col": 2, "tone": "green", "icon": "server"},
+    {"id": "hib", "label": "loop_hibernate", "sub": "erlang:hibernate/0 保留栈 GC\n唤醒刷 #server_data 回调缓存", "row": 1, "col": 2, "tone": "teal", "icon": "zzz"},
+    {"id": "sys", "label": "sys 挂起 / 热更", "sub": "仅接 {system,From,Req}\n与父进程 {'EXIT',Parent,R}", "row": 1, "col": 1, "tone": "amber", "icon": "clock"},
+    {"id": "term", "label": "terminate 退出", "sub": "先调 Mod:terminate/2\n再 reply(stop) 与日志上报", "row": 1, "col": 0, "tone": "red", "icon": "crash"}
+  ],
+  "transitions": [
+    {"from": "init", "to": "cont", "label": "{ok,S,{continue,C}}", "tone": "blue"},
+    {"from": "init", "to": "recv", "label": "{ok,S} / {ok,S,T}", "tone": "green", "curve": -0.22},
+    {"from": "cont", "to": "recv", "label": "noreply / timeout", "tone": "green"},
+    {"from": "recv", "to": "cont", "label": "返回 {continue,C}", "tone": "blue", "curve": 0.25},
+    {"from": "recv", "to": "hib", "label": "空闲/返 hibernate", "tone": "teal", "curve": -0.18},
+    {"from": "hib", "to": "recv", "label": "唤醒刷缓存", "tone": "green", "curve": -0.18},
+    {"from": "recv", "to": "sys", "label": "{system,From,Req}", "tone": "amber"},
+    {"from": "sys", "to": "recv", "label": "system_continue/3", "tone": "green", "curve": 0.25},
+    {"from": "recv", "to": "term", "label": "{stop,R} / 异常 / 父 EXIT", "tone": "red", "curve": 0.18},
+    {"from": "sys", "to": "term", "label": "sys:terminate", "tone": "red"}
+  ],
+  "guards_title": "主循环核心不变量（OTP 29.2 gen_server.erl）",
+  "guards": [
+    "continue 语义保证在 init_ack 之后、任意外部消息出队之前执行，既不阻塞父 Supervisor 又防未就绪状态暴露",
+    "loop/5 遇 hibernate 且邮箱非空时跳过真休眠，先执行 erlang:garbage_collect/0 再直接解码消息（2311-2318 行）",
+    "{stop, Reason, Reply, NState} 在 try..after 块中先跑 terminate/2 再发 Reply，保证调用方收到回复时资源已清理"
+  ],
+  "note": "来源：OTP 29.2 lib/stdlib/src/gen_server.erl:2232-2395, 2500-2665 与 sys.erl:905-953。"
+}

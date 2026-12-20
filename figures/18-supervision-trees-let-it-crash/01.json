@@ -1,0 +1,62 @@
+{
+  "type": "evolution_chain",
+  "title": "OTP 监督树四代演进：从静态策略到自动收敛与休眠",
+  "subtitle": "从早期元组规格到 OTP 29.2，每一代演进都直指大规模动态子树与启停治理痛点",
+  "badge": "演进链",
+  "width": 1240,
+  "cols": 4,
+  "steps": [
+    {
+      "era": "R1–R16",
+      "title": "元组规格与静态重启树",
+      "problem": "手动 link 容错难以规范启动、逆序关停与重启风暴熔断",
+      "breakthrough": "确立四种重启策略与 intensity/period 滑动窗口熔断",
+      "new_pain": "6 元组 child_spec 难以扩展字段，墙钟跳变干扰窗口计数",
+      "tone": "slate"
+    },
+    {
+      "era": "OTP 18–23",
+      "title": "Map 规格与单调时钟",
+      "problem": "位置元组字段僵化，NTP 校时回拨导致重启计数错乱",
+      "breakthrough": "sup_flags/child_spec 迁至 Map，改用 monotonic_time(second)",
+      "new_pain": "动态子进程树结束后空壳 supervisor 残留，需手工回调销毁",
+      "tone": "amber"
+    },
+    {
+      "era": "OTP 24–26",
+      "title": "EEP 56 自动收敛与并发启动",
+      "problem": "连接级/会话级动态子树缺乏声明式退出，串行应用启动慢",
+      "breakthrough": "significant + auto_shutdown 自动关停，OTP 26 并发 DAG 启动应用",
+      "new_pain": "海量稳态 supervisor 进程常驻堆占内存，缺乏官方同步 stop",
+      "tone": "blue"
+    },
+    {
+      "era": "OTP 28–29.2",
+      "title": "默认休眠、单查与显式停机",
+      "problem": "上万监督进程长期闲置吃内存，which_children 全量构造易 OOM",
+      "breakthrough": "非 simple 策略默认 hibernate_after=1000 ms，新增 which_child/2 与 stop/1,3",
+      "new_pain": "单进程 gen_server 同步 start_child 在高并发突刺下仍会成瓶颈",
+      "tone": "green"
+    }
+  ],
+  "branches": [
+    {
+      "title": "强依赖固定拓扑路线",
+      "detail": "one_for_all / rest_for_one 严格逆序停、正序启，适合有状态启动依赖链路",
+      "tone": "teal"
+    },
+    {
+      "title": "高并发动态池化路线",
+      "detail": "两层 _sup_sup（中层 temporary）或分区 PartitionSupervisor 消除共享预算与单邮箱瓶颈",
+      "tone": "purple"
+    }
+  ],
+  "sticky_notes": [
+    {
+      "title": "OTP 29.2 默认基线",
+      "text": "strategy=one_for_one、intensity=1、period=5 s、auto_shutdown=never；worker shutdown=5000 ms，supervisor=infinity。",
+      "tone": "amber"
+    }
+  ],
+  "note": "来源：OTP 29.2 lib/stdlib/src/supervisor.erl、lib/kernel/src/application.erl 与 EEP 56"
+}

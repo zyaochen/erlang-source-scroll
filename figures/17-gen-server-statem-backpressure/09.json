@@ -1,0 +1,62 @@
+{
+  "type": "log_tape",
+  "title": "校验器三方案邮箱水位演化：无背压增长对比熔断封顶",
+  "subtitle": "5.4 示意算例（单进程 μ=4,000 req/s，突发 λ=5,600 req/s，512 B/条，600 并发调用者，calc/17.py 复算）",
+  "badge": "第 5 章 · 算例对照",
+  "width": 1280,
+  "panels": [
+    {
+      "label": "方案 A/B · 单进程无保护（cast 线性积压 / 5 s call + 2 次重试陷入 100% 僵尸计算）",
+      "replicas": [
+        {
+          "label": "方案 A · 裸 cast",
+          "role": "+1,600 条/秒",
+          "tone": "amber",
+          "entries": [
+            {"idx": 1, "cmd": "0s: Lq=1.63", "state": "normal"},
+            {"idx": 2, "cmd": "60s: 96k (46.9M)", "state": "conflict"},
+            {"idx": 3, "cmd": "30m: 2.88M (1.37G)", "state": "conflict"}
+          ]
+        },
+        {
+          "label": "方案 B · 5s call+重试",
+          "role": "12.50s 触超时墙",
+          "tone": "red",
+          "entries": [
+            {"idx": 1, "cmd": "12.5s: 20k 触5s墙", "state": "conflict"},
+            {"idx": 2, "cmd": "3x重试: 16.8k/s", "state": "conflict"},
+            {"idx": 3, "cmd": "稳态: 有效吞吐 0", "state": "conflict"}
+          ]
+        }
+      ],
+      "callout": "一旦排队超 L_tmo=20,000 条，服务端 100% CPU 都在处理调用方已放弃的过期请求，Alias 虽护住调用方邮箱却救不了服务端。"
+    },
+    {
+      "label": "方案 C · 16 分片池（总 μ=64,000 req/s）+ send_request 窗口 W=4 + mql>200 主动熔断",
+      "replicas": [
+        {
+          "label": "单分片稳态",
+          "role": "350 req/s",
+          "tone": "green",
+          "entries": [
+            {"idx": 1, "cmd": "ρ = 0.0875", "state": "committed"},
+            {"idx": 2, "cmd": "W = 0.27 ms", "state": "committed"},
+            {"idx": 3, "cmd": "P99 = 1.26 ms", "state": "committed"}
+          ]
+        },
+        {
+          "label": "硬上界护栏",
+          "role": "内存与排队封顶",
+          "tone": "blue",
+          "entries": [
+            {"idx": 1, "cmd": "2400 条 / 1.17 MiB", "state": "committed"},
+            {"idx": 2, "cmd": "mql>200 熔断", "state": "committed"},
+            {"idx": 3, "cmd": "有效吞吐 >99%", "state": "committed"}
+          ]
+        }
+      ],
+      "callout": "分片拉高横向容量，窗口锁死内存上界，入口队列深度自检切断僵尸计算正反馈。"
+    }
+  ],
+  "note": "5.4 为按机制构造的示意算例，全部数值经 calc/17.py 复算一致。"
+}

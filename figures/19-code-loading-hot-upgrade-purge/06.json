@@ -1,0 +1,68 @@
+{
+  "type": "log_tape",
+  "title": "字面量拷贝内存剖面：整区临时副本与老年代按序膨胀",
+  "subtitle": "4 MiB 字面量区（524,288 词）按 Fibonacci+1 向上对齐至 833,026 词（6.36 MiB），触发 max_heap_size 预检强杀",
+  "badge": "内存剖面",
+  "width": 1220,
+  "panels": [
+    {
+      "label": "(a) 清理前：进程年轻代仅 2,586 词（20.2 KiB），只读共享指向 4 MiB 模块字面量区里的 4 KiB 片段",
+      "replicas": [
+        {
+          "label": "共享 literal_area",
+          "role": "4 MiB (524,288 词)",
+          "icon": "server",
+          "tone": "blue",
+          "commit_idx": 3,
+          "entries": [
+            {"idx": 1, "term": 1, "cmd": "只读池 4 MiB", "state": "committed"},
+            {"idx": 2, "term": 1, "cmd": "4 KiB 路由表", "state": "committed"},
+            {"idx": 3, "term": 1, "cmd": "十万进程零拷贝", "state": "committed"}
+          ]
+        },
+        {
+          "label": "单进程私有堆",
+          "role": "max_heap = 500,000 词",
+          "icon": "bolt",
+          "tone": "green",
+          "commit_idx": 2,
+          "entries": [
+            {"idx": 1, "term": 1, "cmd": "young: 2,586 词", "state": "committed"},
+            {"idx": 2, "term": 1, "cmd": "old: 0 词", "state": "committed"},
+            {"idx": 3, "term": 1, "cmd": "安全在限额内", "state": "committed"}
+          ]
+        }
+      ]
+    },
+    {
+      "label": "(b) 清理中（erl_gc.c:1205-1244）：先按整区 524,288 词算 next_heap=833,026 词，再拷整区 temp_lit",
+      "replicas": [
+        {
+          "label": "max_heap 预检",
+          "role": "835,612 > 500,000",
+          "icon": "crash",
+          "tone": "red",
+          "commit_idx": 1,
+          "entries": [
+            {"idx": 1, "term": 2, "cmd": "old_chk=833,026 词", "state": "conflict"},
+            {"idx": 2, "term": 2, "cmd": "总计 835,612 词", "state": "conflict"},
+            {"idx": 3, "term": 2, "cmd": "直接 am_killed", "state": "conflict"}
+          ]
+        },
+        {
+          "label": "无上限进程瞬态",
+          "role": "单进程 10.36 MiB",
+          "icon": "clock",
+          "tone": "amber",
+          "commit_idx": 2,
+          "entries": [
+            {"idx": 1, "term": 2, "cmd": "old_heap: 6.36 MiB", "state": "pending"},
+            {"idx": 2, "term": 2, "cmd": "temp_lit: 4.00 MiB", "state": "pending"},
+            {"idx": 3, "term": 2, "cmd": "2 并发峰 20.71 MiB", "state": "committed"}
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "来源：OTP 29.2 erl_gc.c:265-315 & 1205-1386 与 calc/19.py"
+}

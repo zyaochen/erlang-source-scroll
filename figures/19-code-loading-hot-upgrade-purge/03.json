@@ -1,0 +1,31 @@
+{
+  "type": "state_machine",
+  "title": "模块双代槽位状态机：三次重载必经硬清理强杀滞留进程",
+  "subtitle": "ERTS 每模块仅保留 curr 与 old 两槽位，old 非空时再次 finish_loading 返回 not_purged 或触发强杀",
+  "badge": "槽位状态机",
+  "width": 1180,
+  "row_height": 176,
+  "states": [
+    {"id": "unloaded", "label": "未加载", "sub": "curr=NULL, old=NULL", "row": 0, "col": 0, "tone": "slate", "icon": "zzz"},
+    {"id": "curr_only", "label": "仅 Current", "sub": "curr=V1, old=NULL", "row": 0, "col": 1, "tone": "blue", "icon": "server"},
+    {"id": "both", "label": "双代并存", "sub": "curr=V2, old=V1", "row": 0, "col": 2, "tone": "amber", "icon": "clock"},
+    {"id": "old_only", "label": "仅 Old", "sub": "curr=NULL, old=V1", "row": 1, "col": 1, "tone": "purple", "icon": "server"},
+    {"id": "purging", "label": "硬 Purge 强杀", "sub": "exit(Pid, kill) 清 V1", "row": 1, "col": 2, "tone": "red", "icon": "crash"}
+  ],
+  "transitions": [
+    {"from": "unloaded", "to": "curr_only", "label": "加载 V1", "tone": "blue", "curve": -18},
+    {"from": "curr_only", "to": "both", "label": "加载 V2 (V1->old)", "tone": "amber", "curve": -18},
+    {"from": "curr_only", "to": "old_only", "label": "code:delete/1", "tone": "purple", "curve": 20},
+    {"from": "both", "to": "curr_only", "label": "soft_purge 无滞留", "tone": "green", "curve": 28},
+    {"from": "both", "to": "purging", "label": "加载 V3 / code:purge", "tone": "red", "curve": 18},
+    {"from": "purging", "to": "curr_only", "label": "释放 V1 后装入 V3", "tone": "blue", "curve": -34},
+    {"from": "old_only", "to": "unloaded", "label": "purge 释放 V1", "tone": "teal", "curve": -22}
+  ],
+  "guards_title": "源码不变量（beam_bif_load.c:446-455 & code_server.erl:323-330）",
+  "guards": [
+    "双槽上限：finish_loading_1 检查 curr 与 old 同时非空即拒绝并返回 {not_purged, [Mod]}",
+    "隐式强杀差异：code:load_file/1 传 Purge=false 遇旧版报错；c:l/1 与 code:load_binary/3 自动调硬 purge",
+    "异步收尾：机器码释放后，old.code_hdr->literal_area 推入 erts_literal_area_collector 异步搬家"
+  ],
+  "note": "来源：OTP 29.2 beam_bif_load.c:443-455 & 2412-2476、code.erl:559-680、code_server.erl:323-330 与 c.erl:728"
+}

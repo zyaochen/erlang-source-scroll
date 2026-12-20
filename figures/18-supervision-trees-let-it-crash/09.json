@@ -1,0 +1,61 @@
+{
+  "type": "matrix_diff",
+  "title": "三层熔断放大与邮箱阻塞：快崩级联对比慢挂死锁",
+  "subtitle": "多层 intensity 呈乘积放大，而超时慢挂反令滑动窗口归零陷入死循环；邮箱积压压垮 spawn 吞吐",
+  "badge": "算例对照",
+  "width": 1220,
+  "name_col_width": 204,
+  "name_col_title": "故障场景（calc/18.py）",
+  "columns": ["总崩溃与重启放大", "窗口判定与总耗时", "系统最终状态", "工程治理手段"],
+  "rows": [
+    {
+      "name": "三层默认 (1/5, 1/5, 1/5)",
+      "subtitle": "150 ms/轮快崩",
+      "badge": "8 次崩溃",
+      "tone": "blue",
+      "cells": [
+        "8 次进程崩溃 / 7 次重启（4+2+1）",
+        "三层全在 5 s 窗内击穿，总耗时 2.60 s",
+        "permanent 应用退出并触发节点停机",
+        "快速暴露确定性缺陷，避免静默重试"
+      ]
+    },
+    {
+      "name": "三层分级 (3/5, 2/30, 1/60)",
+      "subtitle": "150 ms/轮快崩",
+      "badge": "24 次崩溃",
+      "tone": "amber",
+      "cells": [
+        "24 次进程崩溃 / 23 次重启（18+4+1）",
+        "S1 1.0 s / S2 3.4 s / S3 7.20 s 全部击穿",
+        "7.20 s 击穿顶层触发整节点停机",
+        "层层乘积放大，需按总积而非单层配预算"
+      ]
+    },
+    {
+      "name": "同拓扑遇 5.2 s 慢挂",
+      "subtitle": "5000 ms shutdown 超时",
+      "badge": "窗口失灵",
+      "tone": "red",
+      "cells": [
+        "每轮 5,200 ms，3 次间隔达 15.60 s",
+        "15.60 s > S1 period 5 s，窗口永远过期清零",
+        "陷入无限僵尸重启循环，永不向上熔断",
+        "缩短 worker shutdown 或在进程内显式熔断"
+      ]
+    },
+    {
+      "name": "单监督进程邮箱积压",
+      "subtitle": "proc_lib 选择性接收",
+      "badge": "100/s 即发散",
+      "tone": "purple",
+      "cells": [
+        "Q=0: 5,000/s；Q=100k: 833.3/s；Q=1M: 98.0/s",
+        "Q=1M 遇 100/s 请求时 rho=1.020，队列发散",
+        "阻塞健康检查与服务发现 TTL 引发雪崩",
+        "改 16 分区 PartitionSupervisor 压降 256x 扫描"
+      ]
+    }
+  ],
+  "note": "来源：calc/18.py（按 OTP 29.2 supervisor.erl 与 Discord 10 ns/msg 实测口径复算）"
+}

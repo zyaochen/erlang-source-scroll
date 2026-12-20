@@ -1,0 +1,31 @@
+{
+  "type": "decision_tree",
+  "title": "OTP 通信与过载保护选型树：先判有序性再定背压",
+  "subtitle": "依据状态串行边界、并发吞吐与延迟预算选择 gen_server / gen_statem / 分片池 / 批量与信用流控",
+  "badge": "第 4 章 · 选型决策",
+  "width": 1180,
+  "nodes": [
+    {"id": "q1", "kind": "question", "label": "需要严格单流状态机？", "detail": "多状态迁移 / 暂存 / 独立超时", "tone": "blue"},
+    {"id": "q2", "kind": "question", "label": "高并发扇入超单核 μ？", "detail": "峰值 λ > 0.7·μ 或多核写", "tone": "blue"},
+    {"id": "q3", "kind": "question", "label": "允许调用方同步阻塞？", "detail": "单路在途上限 = 调用者数 C", "tone": "teal"},
+    {"id": "q4", "kind": "question", "label": "跨进程流式高吞吐？", "detail": "多跳管线或大宗写盘", "tone": "teal"},
+    {"id": "r_statem", "kind": "recommend", "label": "用 gen_statem", "detail": "选 handle_event_function + state_timeout；规避 29.2 四元组多选项缺陷", "tone": "green"},
+    {"id": "r_shard", "kind": "recommend", "label": "分片池 + ETS / 熔断", "detail": "PartitionSupervisor / phash2 N 片，入口查 message_queue_len 限流", "tone": "green"},
+    {"id": "r_call", "kind": "recommend", "label": "同步 call + 明确超时", "detail": "显式设定非 5 s 业务截止期，禁用无退避同步重试", "tone": "green"},
+    {"id": "r_req", "kind": "recommend", "label": "send_request + 窗口 W", "detail": "ReqIdCol 限制 reqids_size ≤ W，超时用 receive_response 立刻去活 Alias", "tone": "blue"},
+    {"id": "r_credit", "kind": "recommend", "label": "credit_flow / gen_batch", "detail": "信用流控反向暂停 socket 读取，或批量抽干邮箱摊薄回调开销", "tone": "green"},
+    {"id": "anti", "kind": "antipattern", "label": "反模式：裸 cast 灌单点", "detail": "无背压反馈，突发 1.4x 即失控 OOM，且选收扫描放大为 O(N)", "tone": "red"}
+  ],
+  "edges": [
+    {"from": "q1", "to": "r_statem", "label": "是", "tone": "green"},
+    {"from": "q1", "to": "q2", "label": "否（普通请求/响应）", "tone": "blue"},
+    {"from": "q2", "to": "r_shard", "label": "是（单进程已成瓶颈）", "tone": "green"},
+    {"from": "q2", "to": "q3", "label": "否（单进程可承接）", "tone": "teal"},
+    {"from": "q3", "to": "r_call", "label": "是（短延迟可等）", "tone": "green"},
+    {"from": "q3", "to": "q4", "label": "否（需流水线/异步）", "tone": "teal"},
+    {"from": "q4", "to": "r_credit", "label": "是（长流/多跳）", "tone": "green"},
+    {"from": "q4", "to": "r_req", "label": "否（散点并发 RPC）", "tone": "blue"},
+    {"from": "q4", "to": "anti", "label": "跳过背压直发 cast", "tone": "red"}
+  ],
+  "note": "来源：Erlang/OTP 29.2 stdlib 8.1.3、RabbitMQ credit_flow / gen_batch_server 与 Discord 2026 复盘。"
+}

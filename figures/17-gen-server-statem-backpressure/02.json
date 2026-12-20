@@ -1,0 +1,32 @@
+{
+  "type": "spacetime",
+  "title": "同步启动：init_fail 先等退出再回传",
+  "subtitle": "对比成功路径（init_ack）、OTP 26 优雅失败（init_fail/3 经 nack + await_DOWN）与启动超时强杀（proc_lib.erl:438-625）",
+  "badge": "第 1 章 · 启动协议",
+  "width": 1180,
+  "lane_height": 100,
+  "nodes": [
+    {"id": "parent", "label": "Parent / Supervisor", "role": "调用 start_link/5", "tone": "blue", "icon": "crown"},
+    {"id": "child", "label": "Child (gen / Mod)", "role": "init_p → Mod:init/1", "tone": "teal", "icon": "server"},
+    {"id": "reg", "label": "Name Registry", "role": "local / global / via", "tone": "slate", "icon": "server"}
+  ],
+  "messages": [
+    {"from": "parent", "to": "child", "t1": 0.6, "t2": 1.4, "label": "spawn_opt([link, monitor])", "tone": "blue"},
+    {"from": "child", "to": "reg", "t1": 1.8, "t2": 2.6, "label": "register_name(Name)", "tone": "slate"},
+    {"from": "child", "to": "parent", "t1": 3.2, "t2": 4.0, "label": "成功: {ack, Pid, {ok, Pid}}", "tone": "green"},
+    {"from": "child", "to": "reg", "t1": 5.0, "t2": 5.6, "label": "失败: unregister", "tone": "amber", "style": "dashed"},
+    {"from": "child", "to": "parent", "t1": 5.8, "t2": 6.6, "label": "init_fail: {nack, Pid, Err}", "tone": "amber"},
+    {"from": "child", "to": "parent", "t1": 7.0, "t2": 7.8, "label": "{'DOWN', Ref, process, Pid, normal}", "tone": "red", "style": "dashed"},
+    {"from": "parent", "to": "child", "t1": 8.6, "t2": 9.4, "label": "超时: unlink + exit(Pid, kill)", "tone": "red"}
+  ],
+  "events": [
+    {"node": "child", "t": 1.6, "label": "写 $ancestors / $initial_call", "tone": "teal", "pos": "above"},
+    {"node": "parent", "t": 4.3, "label": "demonitor([flush]) 返回 {ok,Pid}", "tone": "green", "kind": "commit", "pos": "above"},
+    {"node": "child", "t": 6.9, "label": "exit(normal) 零崩溃日志", "tone": "amber", "kind": "crash", "pos": "below"},
+    {"node": "parent", "t": 8.0, "label": "flush_EXIT + await_DOWN 再返 Err", "tone": "amber", "kind": "commit", "pos": "above"}
+  ],
+  "callouts": [
+    {"node": "parent", "t": 6.4, "text": "OTP 26 起用 init_fail 取代先 ack 再 exit，确保重试启动时旧进程已彻底释放端口与注册名", "side": "top", "tone": "amber"}
+  ],
+  "note": "来源：OTP 29.2 lib/stdlib/src/proc_lib.erl:438-454, 610-625, 735-748 与 gen_server.erl:2232-2273。"
+}

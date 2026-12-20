@@ -1,0 +1,30 @@
+{
+  "type": "spacetime",
+  "title": "模块字面量清理时序：全表初筛配合双并发全扫拷贝",
+  "subtitle": "机器码释放后字面量区转入延迟队列，先全表初筛堆指针，再以 MAX_GC_OUTSTND=2 节流执行深拷贝",
+  "badge": "字面量清理",
+  "width": 1200,
+  "lane_height": 96,
+  "nodes": [
+    {"id": "purger", "label": "purge complete", "role": "erts_queue_release_literals", "tone": "blue", "icon": "crown"},
+    {"id": "lac", "label": "literal_area_collector", "role": "high 优先级回收器", "tone": "amber", "icon": "bolt"},
+    {"id": "procs", "label": "全部进程 (init)", "role": "any_heap_refs 512词/归约", "tone": "teal", "icon": "server"},
+    {"id": "gc", "label": "命中进程 (<=2)", "role": "erts_garbage_collect_literals", "tone": "red", "icon": "clock"}
+  ],
+  "events": [
+    {"node": "lac", "t": 2.0, "kind": "dot", "label": "release_area_switch + ThrPrgr", "tone": "amber"},
+    {"node": "gc", "t": 5.8, "t2": 7.6, "kind": "gc_pause", "label": "Fullsweep + temp_lit 拷入老年代", "pos": "above", "tone": "red"},
+    {"node": "lac", "t": 8.8, "kind": "commit", "label": "双代阻塞计数归 1 -> free 释放", "pos": "above", "tone": "green"}
+  ],
+  "messages": [
+    {"from": "purger", "to": "lac", "t1": 0.5, "t2": 1.4, "label": "发送 copy_literals 入队待收区", "mono": true, "tone": "blue"},
+    {"from": "lac", "to": "procs", "t1": 2.4, "t2": 3.5, "label": "send_copy_request(Pid, Area, init)", "mono": true, "tone": "teal"},
+    {"from": "procs", "to": "lac", "t1": 3.7, "t2": 4.7, "label": "无引用回 ok / 有引用回 need_gc", "mono": true, "tone": "amber"},
+    {"from": "lac", "to": "gc", "t1": 5.0, "t2": 5.7, "label": "放行至多 2 进程执行 need_gc", "mono": true, "tone": "red"},
+    {"from": "gc", "to": "lac", "t1": 7.7, "t2": 8.4, "label": "拷贝完成回 ok，唤醒排队者", "tone": "green"}
+  ],
+  "callouts": [
+    {"node": "gc", "t": 6.6, "text": "若进程设 F_DISABLE_GC（如 binary_to_term_trap 中），init 初筛延后执行，规避 #4184 越界崩溃。", "side": "bottom", "tone": "blue"}
+  ],
+  "note": "来源：OTP 29.2 erts_literal_area_collector.erl:32-160、beam_bif_load.c:1006-1146 & 1794-1955 与 erl_gc.c:1144-1387"
+}

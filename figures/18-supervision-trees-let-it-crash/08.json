@@ -1,0 +1,27 @@
+{
+  "type": "decision_tree",
+  "title": "监督树防雪崩选型树：策略、分层隔离与熔断边界",
+  "subtitle": "按依赖拓扑、进程规模与下游故障语义分层选型，避免把监督树当重试循环",
+  "badge": "选型决策",
+  "width": 1200,
+  "nodes": [
+    {"id": "q1", "kind": "question", "label": "子进程是否为高并发动态同构实例（连接 / 会话 / 队列）？"},
+    {"id": "q2", "kind": "question", "label": "高频 start_child 是否可能压爆单监督进程邮箱（>500/s）？"},
+    {"id": "o_part", "kind": "recommend", "label": "分区监督（PartitionSupervisor）+ 两层 _sup_sup", "detail": "16 分区将 O(Q^2) 选择性接收开销压降 256 倍，中层 temporary 防熔断波及", "tone": "green"},
+    {"id": "o_supsup", "kind": "recommend", "label": "两层 _sup_sup + OTP 24 auto_shutdown", "detail": "顶层 simple_one_for_one 配 restart=temporary，免疫 reached_max_restart_intensity", "tone": "blue"},
+    {"id": "q3", "kind": "question", "label": "固定拓扑下子进程之间是否存在启动先后依赖？"},
+    {"id": "o_dep", "kind": "recommend", "label": "rest_for_one（单向链）或 one_for_all（双向共生）", "detail": "严格逆序停正序启，需合理收敛 worker shutdown 超时防长尾阻塞", "tone": "amber"},
+    {"id": "o_ofo", "kind": "recommend", "label": "one_for_one（各自独立故障域）", "detail": "爆炸半径最小，保持默认 hibernate_after=1000 ms 省内存", "tone": "teal"},
+    {"id": "warn", "kind": "antipattern", "label": "反模式：用监督重启替外部数据库/网络做重试循环", "detail": "快速连续崩溃会放大成多层重试风暴或击穿整节点；下游故障应在进程内退避熔断", "tone": "red"}
+  ],
+  "edges": [
+    {"from": "q1", "to": "q2", "label": "是（动态实例）", "tone": "blue"},
+    {"from": "q1", "to": "q3", "label": "否（固定拓扑）", "tone": "amber"},
+    {"from": "q2", "to": "o_part", "label": "是（超高并发）", "tone": "green"},
+    {"from": "q2", "to": "o_supsup", "label": "否（常规并发）", "tone": "blue"},
+    {"from": "q3", "to": "o_dep", "label": "是（有依赖）", "tone": "amber"},
+    {"from": "q3", "to": "o_ofo", "label": "否（互相独立）", "tone": "teal"},
+    {"from": "o_ofo", "to": "warn", "label": "边界警示", "tone": "red"}
+  ],
+  "note": "来源：OTP 29.2 supervisor.erl、RabbitMQ #16652、Discord 2026 复盘与 calc/18.py"
+}

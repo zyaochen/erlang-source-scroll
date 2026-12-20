@@ -1,0 +1,68 @@
+{
+  "type": "log_tape",
+  "title": "双代模块槽与三代代码索引：外部跳转切版而局部滞留",
+  "subtitle": "Module 存 curr/old 两代实例，Export.dispatch.addresses[3] 承接 3 套代码索引，局部跳转写死偏移不查表",
+  "badge": "结构剖面",
+  "width": 1220,
+  "panels": [
+    {
+      "label": "(a) 模块加载 V2 提交后：the_active_code_index 从 0 原子翻至 1，新旧代码并存",
+      "replicas": [
+        {
+          "label": "Module 槽位",
+          "role": "每模块两代 + on_load",
+          "icon": "server",
+          "tone": "blue",
+          "commit_idx": 2,
+          "entries": [
+            {"idx": 1, "term": 1, "cmd": "old: V1 机器码", "state": "pending"},
+            {"idx": 2, "term": 2, "cmd": "curr: V2 机器码", "state": "committed"},
+            {"idx": 3, "term": 2, "cmd": "on_load: NULL", "state": "committed"}
+          ]
+        },
+        {
+          "label": "Export 分发槽",
+          "role": "ERTS_NUM_CODE_IX = 3",
+          "icon": "crown",
+          "tone": "green",
+          "commit_idx": 2,
+          "entries": [
+            {"idx": 1, "term": 0, "cmd": "ix=0: V1 (旧活跃)", "state": "pending"},
+            {"idx": 2, "term": 1, "cmd": "ix=1: V2 (现活跃)", "state": "committed"},
+            {"idx": 3, "term": 2, "cmd": "ix=2: 待 Staging", "state": "committed"}
+          ]
+        }
+      ]
+    },
+    {
+      "label": "(b) 调用指令差异（BeamAsm x86-64）：外部调用查导出表切 V2，局部调用直跳滞留 V1",
+      "replicas": [
+        {
+          "label": "M:loop(S) 外部",
+          "role": "emit_i_call_ext_only",
+          "icon": "bolt",
+          "tone": "green",
+          "commit_idx": 3,
+          "entries": [
+            {"idx": 1, "term": 1, "cmd": "读 active_code_ix=1", "state": "committed"},
+            {"idx": 2, "term": 1, "cmd": "取 Export->addr[1]", "state": "committed"},
+            {"idx": 3, "term": 2, "cmd": "切入 V2 代码区", "state": "committed"}
+          ]
+        },
+        {
+          "label": "loop(S) 局部",
+          "role": "emit_i_call_only",
+          "icon": "crash",
+          "tone": "red",
+          "commit_idx": 1,
+          "entries": [
+            {"idx": 1, "term": 1, "cmd": "jmp 相对标签偏移", "state": "conflict"},
+            {"idx": 2, "term": 1, "cmd": "不经 Export 查表", "state": "conflict"},
+            {"idx": 3, "term": 1, "cmd": "永久滞留 old V1", "state": "conflict"}
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "来源：OTP 29.2 module.h、code_ix.h、export.h、jit/x86/instr_call.cpp:80-143 与 beam_asm.hpp:578-595"
+}

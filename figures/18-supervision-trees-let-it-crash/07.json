@@ -1,0 +1,32 @@
+{
+  "type": "spacetime",
+  "title": "应用崩溃触发停机链：从组长清理到内核进程终止",
+  "subtitle": "permanent 应用顶层监督者退出 shutdown 后，经五进程接力写 Crash Dump 并停节点",
+  "badge": "时序漫话",
+  "width": 1220,
+  "lane_height": 84,
+  "nodes": [
+    {"id": "sup", "label": "Top Supervisor", "role": "应用根监督者", "tone": "green", "icon": "server"},
+    {"id": "px", "label": "隐形进程 X", "role": "loop_it 隔离 I/O", "tone": "amber", "icon": "server"},
+    {"id": "am", "label": "app_master", "role": "应用 Group Leader", "tone": "purple", "icon": "crown"},
+    {"id": "ac", "label": "app_controller", "role": "Kernel Pid + ac_tab", "tone": "blue", "icon": "server"},
+    {"id": "init", "label": "init", "role": "内核根进程", "tone": "red", "icon": "crown"}
+  ],
+  "events": [
+    {"node": "sup", "t": 1.0, "kind": "crash", "label": "intensity 耗尽", "pos": "above", "tone": "red"},
+    {"node": "px", "t": 2.8, "kind": "dot", "label": "prep_stop + stop", "tone": "amber"},
+    {"node": "am", "t": 4.8, "kind": "dot", "label": "kill_all_procs(GL)", "tone": "purple"},
+    {"node": "ac", "t": 6.8, "kind": "dot", "label": "逆序停其余应用", "tone": "blue"},
+    {"node": "init", "t": 9.0, "kind": "crash", "label": "sleep 500ms + halt", "pos": "above", "tone": "red"}
+  ],
+  "messages": [
+    {"from": "sup", "to": "px", "t1": 1.2, "t2": 2.2, "label": "{'EXIT', TopSup, shutdown}", "mono": true, "tone": "red"},
+    {"from": "px", "to": "am", "t1": 3.3, "t2": 4.2, "label": "{'EXIT', X, shutdown}", "mono": true, "tone": "amber"},
+    {"from": "am", "to": "ac", "t1": 5.3, "t2": 6.2, "label": "{'EXIT', AM, shutdown}", "mono": true, "tone": "purple"},
+    {"from": "ac", "to": "init", "t1": 7.4, "t2": 8.4, "label": "{application_terminated,App,shutdown}", "mono": true, "tone": "red"}
+  ],
+  "callouts": [
+    {"node": "init", "t": 9.0, "text": "与 init:stop/0 优雅退出（码 0）相反，permanent 应用异常退出令 init 判定内核进程终止，延迟 500 ms 刷日志后调 halt(String) 生成 erl_crash.dump。", "side": "bottom", "tone": "red"}
+  ],
+  "note": "来源：OTP 29.2 application_master.erl:373-454、application_controller.erl:1230-1303、init.erl:1139-1148"
+}

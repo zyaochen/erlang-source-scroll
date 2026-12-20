@@ -1,0 +1,61 @@
+{
+  "type": "matrix_diff",
+  "title": "线上升级四路线对照：模块热重载、发布升级、滚动与蓝绿",
+  "subtitle": "从单模块热补丁到不可变集群蓝绿，状态连续性、回滚确定性与工程复杂度呈严格反向取舍",
+  "badge": "路线对照",
+  "width": 1300,
+  "name_col_width": 185,
+  "name_col_title": "升级路线",
+  "columns": ["切版机制与前置条件", "连接与状态连续性", "回滚确定性与耗时", "主要风险与典型实践"],
+  "rows": [
+    {
+      "name": "单模块热重载",
+      "subtitle": "soft_purge + load_file",
+      "badge": "应急热修",
+      "tone": "amber",
+      "cells": [
+        "仅限纯函数或状态不变模块",
+        "保留全部长连接与内存状态",
+        "重装旧版模块秒级回退",
+        "重启丢补丁；连载 3 次硬杀（纯逻辑止血）"
+      ]
+    },
+    {
+      "name": "OTP relup/appup",
+      "subtitle": "sys:suspend + code_change",
+      "badge": "全量热升",
+      "tone": "red",
+      "cells": [
+        "编写 appup 与 code_change 迁移",
+        "不断连接但串行挂起积压邮箱",
+        "已改活状态，无原地原子回滚",
+        "跨次版本受阻、补丁遮蔽（EMQX 仅小版本）"
+      ]
+    },
+    {
+      "name": "节点级滚动重启",
+      "subtitle": "排空摘流 + 新版冷启",
+      "badge": "主流默认",
+      "tone": "blue",
+      "cells": [
+        "摘流排空后逐节点冷启新版",
+        "单批连接需客户端退避重连",
+        "回切旧镜像可复现，分钟级回滚",
+        "零 Purge 风险，控重连风暴（RabbitMQ 默认）"
+      ]
+    },
+    {
+      "name": "不可变蓝绿部署",
+      "subtitle": "新集群预热 + 流量切分",
+      "badge": "高确定性",
+      "tone": "green",
+      "cells": [
+        "独立新集群冷启并金丝雀验证",
+        "长连接按网关权重平滑切流",
+        "切回旧集群秒级生效且状态净",
+        "过渡期需额外算力与跨集群同步"
+      ]
+    }
+  ],
+  "note": "来源：OTP 29.2 sys.erl、relup(4)、OTP #11001、EMQX PR #17593 与 RabbitMQ Upgrade Guide"
+}

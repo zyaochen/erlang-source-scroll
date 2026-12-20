@@ -1,0 +1,73 @@
+{
+  "type": "matrix_diff",
+  "title": "三类超时与双回调模式对照：取消时机与命名隔离",
+  "subtitle": "gen_statem 三类定时原语（timers Map 管理）与两种回调模式在状态表达、自动取消与热升级上的差异",
+  "badge": "第 3 章 · 横向对照",
+  "width": 1180,
+  "name_col_title": "机制 / 模式",
+  "name_col_width": 230,
+  "col_weights": [1.1, 1.2, 1.2, 1.2],
+  "columns": ["动作语法 / 签名", "自动取消时机", "命名与并发个数", "适用工程场景"],
+  "rows": [
+    {
+      "name": "Event Timeout",
+      "subtitle": "事件超时",
+      "badge": "默认",
+      "tone": "slate",
+      "cells": [
+        "Time 或 {timeout, T, Msg}",
+        "任意新事件到来（含同状态）即取消",
+        "全局唯一槽位 timeout，最多 1 个",
+        "空闲检测、单步防呆超时"
+      ]
+    },
+    {
+      "name": "State Timeout",
+      "subtitle": "状态超时",
+      "badge": "核心",
+      "tone": "blue",
+      "cells": [
+        "{state_timeout, T, Msg[, Opts]}",
+        "仅在 NextState =/= State 切态时取消",
+        "全局唯一槽位 state_timeout，最多 1 个",
+        "握手截止期、熔断半开观察窗"
+      ]
+    },
+    {
+      "name": "Generic Timeout",
+      "subtitle": "具名通用超时",
+      "badge": "多路",
+      "tone": "green",
+      "cells": [
+        "{{timeout, Name}, T, Msg[, Opts]}",
+        "永不自动取消，须显式 cancel 或到期",
+        "按 Name 独立隔离，可同时开多个",
+        "多路并发心跳、重传与租约续期"
+      ]
+    },
+    {
+      "name": "state_functions",
+      "subtitle": "每状态一函数",
+      "tone": "amber",
+      "cells": [
+        "Module:State(Type, Content, Data)",
+        "State 须为 atom，动态组合态受限",
+        "配合 state_enter 响应 {enter, Prev}",
+        "离散有限协议态（TCP / TLS 握手）"
+      ]
+    },
+    {
+      "name": "handle_event_function",
+      "subtitle": "统一入口函数",
+      "badge": "灵活",
+      "tone": "teal",
+      "cells": [
+        "Mod:handle_event(Type, C, State, Data)",
+        "State 可为任意复合 term（tuple/map）",
+        "支持跨状态共享子句与模块栈切换",
+        "层级状态机、带参数复杂会话态"
+      ]
+    }
+  ],
+  "note": "来源：OTP 29.2 lib/stdlib/src/gen_statem.erl:2021-2028, 3733-3745, 4364-4455；被取消的在途定时器以 TimerRef => [] 墓碑丢弃。"
+}

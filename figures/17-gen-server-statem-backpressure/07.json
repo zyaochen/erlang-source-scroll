@@ -1,0 +1,32 @@
+{
+  "type": "quorum_ring",
+  "title": "单点扇入雪崩对比十六分片池与信用流控背压拓扑",
+  "subtitle": "单热进程受串行上限 μ 限制且无背压 cast 令邮箱失控；通过分片路由与窗口/信用流控锁死在途上限",
+  "badge": "第 4 章 · 背压拓扑",
+  "width": 1180,
+  "body_height": 450,
+  "mode": "quorum",
+  "nodes": [
+    {"id": "p1", "label": "Worker 1..200", "tag": "裸 cast / 5s call", "x": 0.14, "y": 0.22, "tone": "red", "icon": "server"},
+    {"id": "p2", "label": "Worker 201..400", "tag": "send_request W=4", "x": 0.14, "y": 0.56, "tone": "blue", "icon": "server"},
+    {"id": "p3", "label": "Worker 401..600", "tag": "上游流控通道", "x": 0.14, "y": 0.84, "tone": "teal", "icon": "server"},
+    {"id": "hot", "label": "单点热 gen_server", "tag": "μ = 4,000 req/s", "x": 0.48, "y": 0.22, "tone": "red", "icon": "crash"},
+    {"id": "shed", "label": "入口队列熔断", "tag": "mql > 200 拒载", "x": 0.84, "y": 0.22, "tone": "amber", "icon": "clock"},
+    {"id": "s1", "label": "Shard 0..7", "tag": "350 req/s · 片", "x": 0.50, "y": 0.56, "tone": "green", "icon": "server"},
+    {"id": "s2", "label": "Shard 8..15", "tag": "ρ = 0.0875", "x": 0.50, "y": 0.84, "tone": "green", "icon": "server"},
+    {"id": "cf", "label": "credit_flow 门控", "tag": "{400, 200} 信用", "x": 0.84, "y": 0.70, "tone": "teal", "icon": "bolt"}
+  ],
+  "groups": [
+    {"label": "扇入单点故障域", "members": ["hot"], "tone": "red"},
+    {"label": "16 分片隔离池（总 μ = 64,000 req/s）", "members": ["s1", "s2"], "tone": "green"}
+  ],
+  "edges": [
+    {"from": "p1", "to": "hot", "label": "5,600/s 无背压溢出", "tone": "red"},
+    {"from": "hot", "to": "shed", "label": "12.5s 触 5s 超时墙", "tone": "amber", "dashed": true},
+    {"from": "p2", "to": "s1", "label": "phash2 路由", "tone": "blue"},
+    {"from": "p3", "to": "s2", "label": "在途 ≤2,400 条 (1.17 MiB)", "tone": "green"},
+    {"from": "s1", "to": "cf", "label": "消费 200 补信用", "tone": "teal"},
+    {"from": "cf", "to": "s2", "label": "bump_credit 反向限速", "tone": "teal", "dashed": true}
+  ],
+  "note": "来源：calc/17.py（600 并发×W=4×512 B 封顶 1.17 MiB；同步 5 s 重试 2 次单跳 3.00x、3 跳 27x）与 RabbitMQ credit_flow.erl。"
+}

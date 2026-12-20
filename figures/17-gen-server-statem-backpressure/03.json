@@ -1,0 +1,30 @@
+{
+  "type": "spacetime",
+  "title": "同步调用借 Alias 停用拦截超时迟到回复",
+  "subtitle": "gen:do_call/4 使用 [{alias, demonitor}] 与 [alias|Mref] 标签，超时去活后二次 after 0 捞取（gen.erl:251-281）",
+  "badge": "第 2 章 · 调用内核",
+  "width": 1180,
+  "lane_height": 100,
+  "nodes": [
+    {"id": "caller", "label": "Caller Process", "role": "gen:do_call/4", "tone": "blue", "icon": "server"},
+    {"id": "erts", "label": "ERTS Alias / Monitor", "role": "bif.c & sig_queue", "tone": "teal", "icon": "bolt"},
+    {"id": "server", "label": "gen_server", "role": "handle_call/3", "tone": "amber", "icon": "server"}
+  ],
+  "messages": [
+    {"from": "caller", "to": "erts", "t1": 0.6, "t2": 1.4, "label": "monitor(process, Pid, [{alias, demonitor}])", "tone": "blue"},
+    {"from": "caller", "to": "server", "t1": 1.8, "t2": 2.8, "label": "{'$gen_call', {Self, [alias|Mref]}, Req}", "tone": "blue"},
+    {"from": "caller", "to": "erts", "t1": 5.6, "t2": 6.4, "label": "after 5000 ms: demonitor(Mref, [flush])", "tone": "red"},
+    {"from": "server", "to": "erts", "t1": 7.2, "t2": 8.0, "label": "gen:reply → Mref ! {[alias|Mref], Reply}", "tone": "amber"},
+    {"from": "erts", "to": "caller", "t1": 8.4, "t2": 9.3, "label": "Alias 已停用：迟到回复静默丢弃", "tone": "red", "style": "drop"}
+  ],
+  "events": [
+    {"node": "caller", "t": 1.6, "label": "beam_ssa_recv 绑定邮箱游标", "tone": "teal", "pos": "above"},
+    {"node": "server", "t": 3.0, "t2": 7.0, "label": "排队积压或慢回调（> 5000 ms）", "tone": "amber", "kind": "gc_pause", "pos": "below"},
+    {"node": "erts", "t": 6.5, "label": "去活 Alias 并撤销 Monitor", "tone": "red", "kind": "commit", "pos": "above"},
+    {"node": "caller", "t": 7.0, "label": "after 0 二次捞取 → exit(timeout)", "tone": "red", "kind": "crash", "pos": "above"}
+  ],
+  "callouts": [
+    {"node": "server", "t": 7.6, "text": "服务端仍完整执行了已入队的过期请求，形成 CPU 僵尸计算", "side": "bottom", "tone": "amber"}
+  ],
+  "note": "来源：OTP 29.2 lib/stdlib/src/gen.erl:251-281, 549-554 与 lib/compiler/src/beam_ssa_recv.erl。"
+}

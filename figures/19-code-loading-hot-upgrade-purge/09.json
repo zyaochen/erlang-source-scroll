@@ -1,0 +1,39 @@
+{
+  "type": "quorum_ring",
+  "mode": "quorum",
+  "title": "五十万进程三次重载爆炸半径：硬杀与字面量拷贝叠加",
+  "subtitle": "30 秒内连载 V1->V2->V3 并释放 4 MiB 字面量区，叠 200 分片串行挂起构成四重故障链（calc/19.py）",
+  "badge": "算例拓扑",
+  "width": 1220,
+  "body_height": 480,
+  "nodes": [
+    {"id": "local", "label": "局部递归进程", "tag": "20,000 (100% 强杀)", "angle": -90, "tone": "red", "icon": "crash"},
+    {"id": "fq", "label": "休眠长连接", "tag": "480,000 (60.65% 强杀)", "angle": -18, "tone": "red", "icon": "bolt"},
+    {"id": "mhs", "label": "限额持字面量", "tag": "50,000 (max_heap 杀)", "angle": 54, "tone": "amber", "icon": "crash"},
+    {"id": "copy", "label": "余下持字面量", "tag": "70,000 (+273.4 MiB)", "angle": 126, "tone": "blue", "icon": "server"},
+    {"id": "shard", "label": "200 状态分片", "tag": "首片挂起 7,027 ms", "angle": 198, "tone": "purple", "icon": "clock"}
+  ],
+  "groups": [
+    {"label": "硬 Purge 强杀域 (311,135 / 62.23%)", "members": ["local", "fq"], "tone": "red"},
+    {"label": "字面量清理冲击域 (120,000 进程)", "members": ["mhs", "copy"], "tone": "amber"}
+  ],
+  "edges": [
+    {"from": "local", "to": "fq", "label": "V3 强制硬 purge 2,500 ms 全扫", "tone": "red", "curve": 18},
+    {"from": "fq", "to": "mhs", "label": "4 MiB 字面量区推入清理器", "tone": "amber", "curve": 18},
+    {"from": "mhs", "to": "copy", "label": "MAX_GC_OUTSTND=2 耗时 14.00 s", "tone": "blue", "curve": 18},
+    {"from": "copy", "to": "shard", "label": "串行 sys:suspend 积压 229,340 请求", "tone": "purple", "dashed": true, "curve": 18}
+  ],
+  "side_notes": [
+    {
+      "title": "硬杀叠加 max_heap_size 误杀",
+      "text": "V3 硬 Purge 强杀 311,135 个滞留 V1 进程；随后 4 MiB 字面量区触发 833,026 词预检，再误杀 50,000 个仅引 4 KiB 的限额连接。",
+      "tone": "red"
+    },
+    {
+      "title": "串行挂起击穿 5 秒默认超时",
+      "text": "200 个 gen_server 分片逐个 sys:suspend 与 code_change，首片停顿 7,027 ms，击穿 5,000 ms 调用超时并积压 229,340 条请求。",
+      "tone": "purple"
+    }
+  ],
+  "note": "来源：5.4 节示意算例与 calc/19.py（16 核、OSRL=32、均唤醒 60 s、V2-V3 间隔 30 s）"
+}
