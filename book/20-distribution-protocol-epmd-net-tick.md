@@ -352,7 +352,6 @@ disconnect_ctrlr(Ctrlr, S0, Async) ->
 ## 延伸阅读
 
 - 本书相邻篇：[ERL-02 Refc Binary 堆外陷阱与分片泄漏](./02-binaries-subbin-refc-bitstrings.md)、[ERL-05 信号双队列与 EEP 76 优先消息](./05-signals-mailbox-priority-receive.md)、[ERL-09 软实时调度器与 4000 Reductions 抢占](./09-scheduler-reductions-preemption.md)、[ERL-16 Link、Monitor 与退出信号传播](./16-links-monitors-exit-signals.md)、[ERL-21 Mnesia 事务锁、Distributed pg / global 与分区脑裂治理](./21-mnesia-pg-global-consistency.md)、[ERL-22 生产追踪、msacc 与在线诊断](./22-tracing-recon-crash-dumps-observer.md)。
-- 兄弟书外链：[分布式算法演进录](https://zyaochen.github.io/distributed-algorithms/)（故障检测器、HyParView 与分区治理）、[SRE-Network](https://zyaochen.github.io/sre-network/)（TCP 拥塞窗口与 TLS 握手）、[SRE-Control](https://zyaochen.github.io/sre-control/)（队列背压与过载熔断）、[SRE-Runtime](https://zyaochen.github.io/sre-runtime/)（多语言运行时治理）。
 
 ---
 

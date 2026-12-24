@@ -366,7 +366,6 @@ lists:sublist(lists:reverse(lists:sort(Low)), 5).
 ## 延伸阅读
 
 - 本书相邻篇：[ERL-02 Binary 四种内部表示与 Refc Binary 堆外陷阱](./02-binaries-subbin-refc-bitstrings.md)、[ERL-04 进程控制块 PCB、共享栈堆布局与 hibernate/0 瘦身](./04-process-pcb-heap-stack-mailbox.md)、[ERL-12 每进程分代复制 GC、Fullsweep 触发与 MSO 堆外清单](./12-per-process-gc-generational-mso.md)、[ERL-14 ETS 并发存储引擎与去中心化计数](./14-ets-concurrency-tables-decentralized.md)、[ERL-15 persistent_term 与字面量区全局 GC](./15-persistent-term-atomics-literals.md)、[ERL-22 生产追踪、msacc 与在线诊断](./22-tracing-recon-crash-dumps-observer.md)。
-- 跨语言兄弟书：[Go 源码长卷](https://zyaochen.github.io/go-source-scroll/)（`mcache`/`mcentral`/`mheap` 分级分配与 `madvise`）、[Python 源码长卷](https://zyaochen.github.io/python-source-scroll/)（`pymalloc` 与无 GIL 时代 `mimalloc` 分片）、[Rust 源码长卷](https://zyaochen.github.io/rust-source-scroll/)（全局分配器 trait 与零 GC 布局）、[SRE-Runtime](https://zyaochen.github.io/sre-runtime/)（多语言容器 RSS 与 OOM 治理）。
 
 ---
 

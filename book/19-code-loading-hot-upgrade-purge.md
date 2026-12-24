@@ -343,7 +343,6 @@ relup 低级指令骨架（SASL relup(4)）
 ## 延伸阅读
 
 - 本书相邻篇：[ERL-07 BEAM 指令集与模块加载器](./07-beam-isa-loader-registers.md)、[ERL-08 BeamAsm 原生 JIT](./08-beamasm-jit-x86-arm64.md)、[ERL-12 每进程分代复制 GC 与 MSO](./12-per-process-gc-generational-mso.md)、[ERL-15 persistent_term 与字面量区全局 GC](./15-persistent-term-atomics-literals.md)、[ERL-17 gen_server 与同步调用背压](./17-gen-server-statem-backpressure.md)、[ERL-18 监督树重启策略与强度熔断](./18-supervision-trees-let-it-crash.md)、[ERL-20 Erlang Distribution 与 EPMD](./20-distribution-protocol-epmd-net-tick.md)。
-- 跨语言兄弟书：[Go 源码长卷](https://zyaochen.github.io/go-source-scroll/)（静态单二进制与不可变发布取舍）、[Python 源码长卷](https://zyaochen.github.io/python-source-scroll/)（模块字典动态重载语义对比）、[SRE-Runtime](https://zyaochen.github.io/sre-runtime/) 与 [SRE-Control](https://zyaochen.github.io/sre-control/)（线上灰度、连接排空与过载保护）。
 
 ---
 

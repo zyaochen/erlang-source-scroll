@@ -362,15 +362,6 @@ $$
 - [ERL-12｜并发存储与内存回收｜每进程分代复制 GC、Fullsweep 触发与 MSO 堆外清单](./12-per-process-gc-generational-mso.md)：详解 GC 如何依据透明头、字面量标记与 `THE_NON_VALUE` 完成无 STW 回收。
 - [ERL-15｜并发存储与内存回收｜persistent_term、字面量区全局 GC 与 atomics/counters 无锁原语](./15-persistent-term-atomics-literals.md)：深入 `literal_alloc` 与 `erts_literal_area_collector` 全局扫描代价。
 
-### 兄弟书跨语言对照
-
-- [Python 源码长卷](https://zyaochen.github.io/python-source-scroll/)：对比 CPython 3.15.3 全装箱 `PyObject`、小整数池、字符串驻留与 BEAM 立即数位标记。
-- [Go 源码长卷](https://zyaochen.github.io/go-source-scroll/)：对比 Go 1.26.1 静态值布局、接口双字（`iface`/`eface`）与 BEAM 单字动态标签。
-- [Rust 源码长卷](https://zyaochen.github.io/rust-source-scroll/)：对比 Rust 1.91.1 编译期枚举空位优化（niche optimization）与 BEAM 运行时低位标签。
-- [SRE-Runtime](https://zyaochen.github.io/sre-runtime/)：多语言运行时线上内存膨胀、符号表泄漏与硬崩溃治理通识。
-
----
-
 ## 参考文献
 
 [1] Erlang/OTP Team. `erts/emulator/beam/erl_term.h` — Eterm Tagging, Subtags & Ref/External Layouts (OTP 29.2, 2026) [https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/beam/erl_term.h](https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/beam/erl_term.h)

@@ -374,7 +374,6 @@ EEP 76 复用 `ErtsRecvMarker` 在单条内队列内嵌入两个内部标记（`
 ## 延伸阅读
 
 - 本书相邻篇：[ERL-02 Binary 与堆外陷阱](./02-binaries-subbin-refc-bitstrings.md)、[ERL-04 PCB、共享栈堆与 hibernate/0](./04-process-pcb-heap-stack-mailbox.md)、[ERL-06 编译器管线与 BEAM SSA](./06-compiler-pipeline-core-ssa.md)、[ERL-09 软实时调度器与 4000 归约抢占](./09-scheduler-reductions-preemption.md)、[ERL-12 每进程分代复制 GC](./12-per-process-gc-generational-mso.md)、[ERL-16 Link、Monitor 与 Exit 信号传播](./16-links-monitors-exit-signals.md)、[ERL-17 gen_server 内核与邮箱背压](./17-gen-server-statem-backpressure.md)。
-- 跨语言兄弟书：[Go 源码长卷](https://zyaochen.github.io/go-source-scroll/)（Channel 环形缓冲与 `sudog`）、[Rust 源码长卷](https://zyaochen.github.io/rust-source-scroll/)（无锁 MPSC 通道）、[Python 源码长卷](https://zyaochen.github.io/python-source-scroll/)（多解释器通道同步）、[SRE-Control](https://zyaochen.github.io/sre-control/)（排队论与过载降载）与 [SRE-Runtime](https://zyaochen.github.io/sre-runtime/)（运行时内存与尾延迟治理）。
 
 ---
 

@@ -391,7 +391,6 @@ parse_timeout_opts_abs(Opts, Abs) ->
 ## 延伸阅读
 
 - 本书相邻篇：[ERL-04 PCB、栈堆与 hibernate/0](./04-process-pcb-heap-stack-mailbox.md)、[ERL-05 信号双队列、选择性接收与优先消息](./05-signals-mailbox-priority-receive.md)、[ERL-11 分层时间轮与 BIF Trapping](./11-timers-bif-trapping-sys-io.md)、[ERL-14 ETS 并发存储引擎](./14-ets-concurrency-tables-decentralized.md)、[ERL-16 Link、Monitor 与 Exit 信号协议](./16-links-monitors-exit-signals.md)、[ERL-18 监督树重启策略与强度熔断](./18-supervision-trees-let-it-crash.md)、[ERL-19 热代码升级与 Purge](./19-code-loading-hot-upgrade-purge.md)、[ERL-22 生产追踪与 recon 诊断](./22-tracing-recon-crash-dumps-observer.md)。
-- 跨语言与 SRE 兄弟书：[SRE-Control](https://zyaochen.github.io/sre-control/)（过载保护、自适应限流与反馈控制环）、[SRE-Runtime](https://zyaochen.github.io/sre-runtime/)（多语言线上运行时治理）、[Go 源码长卷](https://zyaochen.github.io/go-source-scroll/)（Channel 阻塞背压与 `context.Context` 截止期传播）、[Rust 源码长卷](https://zyaochen.github.io/rust-source-scroll/)（有界 `mpsc` 通道与 Future 取消传播）。
 
 ---
 

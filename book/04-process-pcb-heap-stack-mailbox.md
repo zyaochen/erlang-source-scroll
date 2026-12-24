@@ -339,7 +339,6 @@ OTP 29.2 内部 `erts_code_purger`、`erts_literal_area_collector` 与 `init` �
 ## 延伸阅读
 
 - 本书相邻篇：[ERL-02 Binary 四种表示与 Refc Binary 堆外陷阱](./02-binaries-subbin-refc-bitstrings.md)、[ERL-03 Tuple、List、Map 与 Native Records](./03-tuples-lists-maps-records.md)、[ERL-05 异步信号队列、选择性接收优化与 EEP 76 优先消息](./05-signals-mailbox-priority-receive.md)、[ERL-09 软实时调度器与 4000 Reductions 抢占](./09-scheduler-reductions-preemption.md)、[ERL-12 每进程分代复制 GC 与 MSO 堆外清单](./12-per-process-gc-generational-mso.md)、[ERL-13 erts_alloc 分配器家族与内存碎片治理](./13-erts-alloc-carriers-fragmentation.md)。
-- 跨语言兄弟书：[Go 源码长卷](https://zyaochen.github.io/go-source-scroll/)（Goroutine 2 KiB 可扩容连续栈与共享堆 GC）、[Rust 源码长卷](https://zyaochen.github.io/rust-source-scroll/)（无栈 `async` 状态机与零堆分配协程）、[Python 源码长卷](https://zyaochen.github.io/python-source-scroll/)（PyThreadState 与 mimalloc 分段分配）、[SRE-Runtime](https://zyaochen.github.io/sre-runtime/)（多语言运行时内存碎片与 OOM 治理）。
 
 ---
 

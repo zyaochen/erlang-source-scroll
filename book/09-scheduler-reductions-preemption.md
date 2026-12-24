@@ -407,7 +407,6 @@ Erlang/OTP 26 [erts-14.2.4] [source] [64-bit] [smp:8:1] [ds:8:1:10] [async-threa
 ## 延伸阅读
 
 - 本书相邻篇：[ERL-04 PCB 与栈堆](./04-process-pcb-heap-stack-mailbox.md)、[ERL-05 信号双队列与优先消息](./05-signals-mailbox-priority-receive.md)、[ERL-08 BeamAsm 原生 JIT](./08-beamasm-jit-x86-arm64.md)、[ERL-10 NIF 与 Dirty Scheduler 隔离](./10-dirty-schedulers-nifs-ports.md)、[ERL-11 分层时间轮与 BIF Trapping](./11-timers-bif-trapping-sys-io.md)、[ERL-22 生产追踪与 msacc](./22-tracing-recon-crash-dumps-observer.md)。
-- 跨语言兄弟书：[Go 源码长卷](https://zyaochen.github.io/go-source-scroll/)（GMP 与 `SIGURG` 抢占）、[Rust 源码长卷](https://zyaochen.github.io/rust-source-scroll/)（无栈 `async` 与工作窃取）、[Python 源码长卷](https://zyaochen.github.io/python-source-scroll/)（无 GIL 演进）、[SRE-Runtime](https://zyaochen.github.io/sre-runtime/) 与 [SRE-Control](https://zyaochen.github.io/sre-control/)（容器 CFS 治理与过载保护）。
 
 ---
 

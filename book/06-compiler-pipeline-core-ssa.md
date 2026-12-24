@@ -295,7 +295,6 @@ t0() ->
 ## 延伸阅读
 
 - 本书相邻篇：[ERL-01 Eterm 位标记与 Atom 表](./01-eterm-tagging-box-atoms.md)、[ERL-02 Binary 四种内部表示与 Sub-binary](./02-binaries-subbin-refc-bitstrings.md)、[ERL-03 Tuple、Map 与 OTP 29 Native Records](./03-tuples-lists-maps-records.md)、[ERL-05 信号双队列与选择性接收优化](./05-signals-mailbox-priority-receive.md)、[ERL-07 BEAM 寄存器虚拟机与模块加载器](./07-beam-isa-loader-registers.md)、[ERL-08 BeamAsm 原生 JIT](./08-beamasm-jit-x86-arm64.md)。
-- 跨语言兄弟书：[Go 源码长卷](https://zyaochen.github.io/go-source-scroll/)（Go 编译器 SSA 与逃逸分析）、[Rust 源码长卷](https://zyaochen.github.io/rust-source-scroll/)（MIR 借用检查与编译期别名证明）、[Python 源码长卷](https://zyaochen.github.io/python-source-scroll/)（CPython 字节码特化与分层优化器）。
 
 ---
 

@@ -327,7 +327,6 @@ case 'l': /* Floating point register. */
 ## 延伸阅读
 
 - 本书相邻篇：[ERL-01 Eterm 与 Atom 表](./01-eterm-tagging-box-atoms.md)、[ERL-03 Tuple/List/Map 与 Native Records](./03-tuples-lists-maps-records.md)、[ERL-04 PCB 与共享栈堆](./04-process-pcb-heap-stack-mailbox.md)、[ERL-06 编译器管线与 BEAM SSA](./06-compiler-pipeline-core-ssa.md)、[ERL-08 BeamAsm 原生 JIT](./08-beamasm-jit-x86-arm64.md)、[ERL-15 persistent_term 与字面量区全局 GC](./15-persistent-term-atomics-literals.md)、[ERL-19 双版本代码表与热升级](./19-code-loading-hot-upgrade-purge.md)。
-- 跨语言兄弟书：[Python 源码长卷](https://zyaochen.github.io/python-source-scroll/)、[Go 源码长卷](https://zyaochen.github.io/go-source-scroll/)、[Rust 源码长卷](https://zyaochen.github.io/rust-source-scroll/)、[SRE-Runtime](https://zyaochen.github.io/sre-runtime/)。
 
 ---
 

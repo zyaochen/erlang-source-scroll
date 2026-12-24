@@ -345,7 +345,6 @@ OTP 29.2 通过 `+zebwt`（`erl_init.c:2400-2421`、`erl_db.c:4737-4777`）控�
 ## 延伸阅读
 
 - 本书相邻篇：[ERL-02 Binary 与 Refc Binary 堆外陷阱](./02-binaries-subbin-refc-bitstrings.md)、[ERL-09 软实时调度器与负载均衡](./09-scheduler-reductions-preemption.md)、[ERL-11 分层时间轮与 BIF Trapping](./11-timers-bif-trapping-sys-io.md)、[ERL-12 每进程分代复制 GC 与 MSO](./12-per-process-gc-generational-mso.md)、[ERL-13 `erts_alloc` 分配器与载体碎片治理](./13-erts-alloc-carriers-fragmentation.md)、[ERL-15 `persistent_term`、字面量区全局 GC 与 `atomics`/`counters`](./15-persistent-term-atomics-literals.md)、[ERL-21 Mnesia 事务锁与分区脑裂](./21-mnesia-pg-global-consistency.md)。
-- 跨语言兄弟书：[Go 源码长卷](https://zyaochen.github.io/go-source-scroll/)、[Rust 源码长卷](https://zyaochen.github.io/rust-source-scroll/)、[Python 源码长卷](https://zyaochen.github.io/python-source-scroll/)、[SRE-Runtime](https://zyaochen.github.io/sre-runtime/)。
 
 ---
 

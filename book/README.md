@@ -22,15 +22,6 @@ Erlang 走过四十年，支撑其从电信交换机走到即时通讯、物联�
 
 全书规模：22 篇正文 + 1 篇总览索引、199 张手绘 SVG（每篇 9 张 + 本篇总览 1 张）、66 起公开事故、22 份纯标准库可复算 Python 算例脚本、656 条一手引用。全书已按篇完成独立事实核查与 53 项源码回填。
 
-与兄弟书的分工（按需跳转，不重复展开）：
-
-- [Go 源码长卷](https://zyaochen.github.io/go-source-scroll/)：Go 1.26.1 GMP 调度器、Green Tea GC 与运行时源码长卷。
-- [Rust 源码长卷](https://zyaochen.github.io/rust-source-scroll/)：Rust 1.91.1 所有权、借用检查、async/Pin 与并发内存序源码长卷。
-- [Python 源码长卷](https://zyaochen.github.io/python-source-scroll/)：CPython 3.15.3 对象模型、PEP 659/703 无 GIL 与 mimalloc 源码长卷。
-- [分布式算法演进录](https://zyaochen.github.io/distributed-algorithms/)：共识、分区、成员协议与工业实现。
-- [SRE-Control](https://zyaochen.github.io/sre-control/)：过载保护、熔断限流与反馈控制环。
-- [SRE-Runtime](https://zyaochen.github.io/sre-runtime/)：多语言线上进程运行时治理。
-
 ## 阅读路线（三种入口）
 
 1. **想搞清 BEAM 进程为什么轻、代码怎么跑、调度和抢占为什么能保住尾延迟**：按顺序读 [ERL-01](./01-eterm-tagging-box-atoms.md) → [ERL-02](./02-binaries-subbin-refc-bitstrings.md) → [ERL-04](./04-process-pcb-heap-stack-mailbox.md) → [ERL-05](./05-signals-mailbox-priority-receive.md) → [ERL-07](./07-beam-isa-loader-registers.md) → [ERL-08](./08-beamasm-jit-x86-arm64.md) → [ERL-09](./09-scheduler-reductions-preemption.md)。
@@ -80,15 +71,6 @@ Erlang 走过四十年，支撑其从电信交换机走到即时通讯、物联�
 
 - Erik Stenman《The BEAM Book》、Fred Hebert《Erlang in Anger》以及 Erlang/OTP 官方 ERTS Internal Docs 构成了本书的架构地图；
 - Erlang/OTP 核心团队、RabbitMQ、EMQX、Discord、WhatsApp、Apache CouchDB、Klarna、Basho/Riak、Heroku 与 Elixir 社区的公开源码、EEP 与事故复盘提供了大量一手工程证据。
-
-相关兄弟书：
-
-- [Go 源码长卷](https://zyaochen.github.io/go-source-scroll/)：Go 1.26.1 运行时、GMP 调度器、Green Tea GC 与工具链源码长卷。
-- [Rust 源码长卷](https://zyaochen.github.io/rust-source-scroll/)：Rust 1.91.1 所有权、借用检查、async/Pin 与编译器源码长卷。
-- [Python 源码长卷](https://zyaochen.github.io/python-source-scroll/)：CPython 3.15.3 对象模型、PEP 659/703 无 GIL 与 mimalloc 源码长卷。
-- [分布式算法演进录](https://zyaochen.github.io/distributed-algorithms/)：共识、分区、成员协议与工业实现。
-- [SRE-Control](https://zyaochen.github.io/sre-control/)：过载保护、熔断限流与反馈控制环。
-- [SRE-Runtime](https://zyaochen.github.io/sre-runtime/)：多语言线上运行时治理与排障清单。
 
 ---
 

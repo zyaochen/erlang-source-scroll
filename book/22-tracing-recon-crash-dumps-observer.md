@@ -413,7 +413,6 @@ erlang:garbage_collect().
 ## 延伸阅读
 
 - 本书相邻篇：[ERL-08 BeamAsm 原生 JIT](./08-beamasm-jit-x86-arm64.md)、[ERL-09 软实时调度器与 Run Queue](./09-scheduler-reductions-preemption.md)、[ERL-12 每进程分代复制 GC](./12-per-process-gc-generational-mso.md)、[ERL-13 `erts_alloc` 与内存碎片](./13-erts-alloc-carriers-fragmentation.md)、[ERL-19 热代码升级与双版本代码表](./19-code-loading-hot-upgrade-purge.md)、[ERL-21 Mnesia、pg / global 与分区治理](./21-mnesia-pg-global-consistency.md)。
-- 跨语言兄弟书：[SRE-Observability](https://zyaochen.github.io/sre-observability/)、[SRE-Debugging-Labs](https://zyaochen.github.io/sre-debugging-labs/)、[SRE-Runtime](https://zyaochen.github.io/sre-runtime/)、[Go 源码长卷](https://zyaochen.github.io/go-source-scroll/)、[Rust 源码长卷](https://zyaochen.github.io/rust-source-scroll/)、[Python 源码长卷](https://zyaochen.github.io/python-source-scroll/)。
 
 ---
 
