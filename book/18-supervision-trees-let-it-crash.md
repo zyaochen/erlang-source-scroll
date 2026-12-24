@@ -345,7 +345,6 @@ Slogan: Kernel pid terminated (application_controller) ("{application_terminated
 ## 延伸阅读
 
 - 本书相邻篇：[ERL-04 进程控制块 PCB 与 hibernate/0 瘦身](./04-process-pcb-heap-stack-mailbox.md)、[ERL-05 信号双队列与选择性接收优化](./05-signals-mailbox-priority-receive.md)、[ERL-16 Link、Monitor 与 Exit 信号语义](./16-links-monitors-exit-signals.md)、[ERL-17 gen_server / gen_statem 内核与邮箱背压](./17-gen-server-statem-backpressure.md)、[ERL-19 双版本代码表与热代码升级](./19-code-loading-hot-upgrade-purge.md)、[ERL-22 生产追踪、Crash Dump 与在线诊断](./22-tracing-recon-crash-dumps-observer.md)。
-- 跨书专题：[SRE-Control](https://zyaochen.github.io/sre-control/)（过载保护、熔断器与重试风暴控制）、[SRE-Runtime](https://zyaochen.github.io/sre-runtime/)（运行时优雅停机与容器生命周期治理）、[Outage Anatomy](https://zyaochen.github.io/outage-anatomy/)（级联故障与惊群雪崩解剖）、[分布式算法演进录](https://zyaochen.github.io/distributed-algorithms/)（一致性哈希环、Raft 切主与租约失效）。
 
 ---
 

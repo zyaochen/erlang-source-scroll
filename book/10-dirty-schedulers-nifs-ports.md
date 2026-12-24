@@ -368,11 +368,6 @@ PR `#218` 用互斥锁串行化保护原生连接句柄消除了该段错误（�
   - [ERL-02｜值、进程与邮箱｜Binary 四种内部表示、Sub-binary 视图与 Refc Binary 堆外陷阱](./02-binaries-subbin-refc-bitstrings.md)
   - [ERL-12｜并发存储与内存回收｜每进程分代复制 GC、Fullsweep 触发与 MSO 堆外清单](./12-per-process-gc-generational-mso.md)
   - [ERL-22｜分布式集群与生产诊断｜无侵入生产追踪（Trace Sessions）、msacc、Crash Dump 与在线诊断](./22-tracing-recon-crash-dumps-observer.md)
-- **兄弟书对照**：
-  - [Rust 源码长卷](https://zyaochen.github.io/rust-source-scroll/)（深入理解 Rustler 依赖的所有权、借用检查与 `unsafe` FFI 边界）
-  - [Go 源码长卷](https://zyaochen.github.io/go-source-scroll/)（对照 Go GMP 调度器处理 cgo 与阻塞系统调用时的 `entersyscall` 与 `sysmon` 剥离机制）
-  - [Python 源码长卷](https://zyaochen.github.io/python-source-scroll/)（对照 CPython C 扩展释放 GIL 与 PEP 703 自由线程下的原生内存安全权衡）
-  - [SRE-Runtime](https://zyaochen.github.io/sre-runtime/)（多语言线上运行时线程池隔离、信号取证与容器配额治理实践）
 
 ---
 

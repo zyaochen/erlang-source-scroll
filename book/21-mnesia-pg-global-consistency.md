@@ -372,7 +372,6 @@ update_global_view_and_notify(Node, [{Group, Add, Remove} | Tail], Subscriptions
 ## 延伸阅读
 
 - 本书相邻篇：[ERL-14 ETS 并发存储引擎](./14-ets-concurrency-tables-decentralized.md)、[ERL-16 Link、Monitor 与 Exit 信号](./16-links-monitors-exit-signals.md)、[ERL-18 监督树与容错边界](./18-supervision-trees-let-it-crash.md)、[ERL-20 Erlang Distribution、EPMD 与全连接瓶颈](./20-distribution-protocol-epmd-net-tick.md)、[ERL-22 无侵入生产追踪与 Crash Dump](./22-tracing-recon-crash-dumps-observer.md)。
-- 兄弟书参考：[分布式算法演进录](https://zyaochen.github.io/distributed-algorithms/)（2PC、Raft 多数派、分区模型与成员协议演进）、[SRE-Data](https://zyaochen.github.io/sre-data/)（分布式存储复制、脑裂治理与容量规划）、[SRE-Control](https://zyaochen.github.io/sre-control/)（过载保护与反馈控制）。
 
 ---
 

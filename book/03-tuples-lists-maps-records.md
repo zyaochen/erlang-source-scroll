@@ -393,7 +393,6 @@ BeamAsm x86-64 JIT 在 `instr_records.cpp:30–112` 为 `is_any_native_record`�
 - [ERL-04｜值、进程与邮箱｜进程控制块 PCB、共享栈堆布局与 hibernate/0 瘦身](./04-process-pcb-heap-stack-mailbox.md)：展开 `HAlloc`/`HRelease` 所在的每进程栈堆布局与百万进程内存基线。
 - [ERL-08｜编译与 BeamAsm JIT｜BeamAsm 原生 JIT：从解释器到 AsmJit 模板编译（OTP 24–29）](./08-beamasm-jit-x86-arm64.md)：深入 `instr_map.cpp` 与 `instr_records.cpp` 的 AsmJit 共享片段机制。
 - [ERL-12｜并发存储与内存回收｜每进程分代复制 GC、Fullsweep 触发与 MSO 堆外清单](./12-per-process-gc-generational-mso.md)与[ERL-14｜并发存储与内存回收｜ETS 并发存储引擎：哈希/有序树、write_concurrency 与去中心化计数](./14-ets-concurrency-tables-decentralized.md)：剖析 `ErlHeapFragment` 合并、填充词跳过与跨进程共享存储替代路径。
-- 兄弟书对照：[《Go 源码长卷》](https://zyaochen.github.io/go-source-scroll/)（Swiss Table map 与 Slice）、[《Rust 源码长卷》](https://zyaochen.github.io/rust-source-scroll/)（零成本 struct/enum 与 `HashMap`）、[《Python 源码长卷》](https://zyaochen.github.io/python-source-scroll/)（Compact Dict 与共享键表 `PyDictKeysObject`）。
 
 ## 参考文献
 

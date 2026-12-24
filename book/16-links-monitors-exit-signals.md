@@ -361,7 +361,6 @@ $$
 ## 延伸阅读
 
 - 本书相邻篇：[ERL-04 PCB 与栈堆](./04-process-pcb-heap-stack-mailbox.md)、[ERL-05 信号双队列与优先消息](./05-signals-mailbox-priority-receive.md)、[ERL-13 `erts_alloc` 与内存碎片](./13-erts-alloc-carriers-fragmentation.md)、[ERL-17 `gen_server`/`gen_statem` 内核与背压](./17-gen-server-statem-backpressure.md)、[ERL-18 监督树重启策略与强度熔断](./18-supervision-trees-let-it-crash.md)、[ERL-20 分布网协议与 `net_ticktime`](./20-distribution-protocol-epmd-net-tick.md)。
-- 跨语言兄弟书：[分布式算法演进录](https://zyaochen.github.io/distributed-algorithms/)（TLA+/TLC 校验与故障检测）、[Go 源码长卷](https://zyaochen.github.io/go-source-scroll/)（`context` 取消树对比）、[Rust 源码长卷](https://zyaochen.github.io/rust-source-scroll/)（Drop 与任务取消）、[SRE-Control](https://zyaochen.github.io/sre-control/)（重连风暴限流）与 [SRE-Runtime](https://zyaochen.github.io/sre-runtime/)（运行时泄漏排查）。
 
 ---
 

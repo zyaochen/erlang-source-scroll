@@ -309,7 +309,6 @@ persistent_term:put(key, {MRef, MRef}),
 ## 延伸阅读
 
 - 本书相邻篇：[ERL-01 Eterm 位标记与全局 Atom 表](./01-eterm-tagging-box-atoms.md)、[ERL-02 Binary 四种表示与 Refc 堆外陷阱](./02-binaries-subbin-refc-bitstrings.md)、[ERL-12 每进程分代复制 GC 与 MSO](./12-per-process-gc-generational-mso.md)、[ERL-13 erts_alloc 分配器与载体迁移](./13-erts-alloc-carriers-fragmentation.md)、[ERL-14 ETS 并发存储引擎与去中心化计数](./14-ets-concurrency-tables-decentralized.md)、[ERL-19 热代码升级、Purge 与模块字面量清理](./19-code-loading-hot-upgrade-purge.md)。
-- 跨语言兄弟书：[Go 源码长卷](https://zyaochen.github.io/go-source-scroll/)（`sync.Map`、`atomic` 与无锁读路径）、[Rust 源码长卷](https://zyaochen.github.io/rust-source-scroll/)（`ArcSwap`、`Ordering` 内存序与缓存行填充）、[Python 源码长卷](https://zyaochen.github.io/python-source-scroll/)（永生对象与无 GIL 引用计数）、[SRE-Runtime](https://zyaochen.github.io/sre-runtime/)（线上运行时内存与 GC 治理）。
 
 ---
 

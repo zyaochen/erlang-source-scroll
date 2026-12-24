@@ -375,7 +375,6 @@ if (has_reached_max_heap_size(p, heap_size) && reached_max_heap_size(p, heap_siz
 ## 延伸阅读
 
 - 本书相邻篇：[ERL-02 Binary 与 Refc 堆外陷阱](./02-binaries-subbin-refc-bitstrings.md)、[ERL-04 PCB 与 hibernate/0](./04-process-pcb-heap-stack-mailbox.md)、[ERL-05 信号队列与 off_heap 邮箱](./05-signals-mailbox-priority-receive.md)、[ERL-10 Dirty Scheduler 隔离池](./10-dirty-schedulers-nifs-ports.md)、[ERL-13 erts_alloc 与 Carrier 碎片](./13-erts-alloc-carriers-fragmentation.md)、[ERL-15 persistent_term 与字面量区](./15-persistent-term-atomics-literals.md)、[ERL-22 生产追踪与 Crash Dump](./22-tracing-recon-crash-dumps-observer.md)。
-- 跨语言兄弟书：[Go 源码长卷](https://zyaochen.github.io/go-source-scroll/)、[Python 源码长卷](https://zyaochen.github.io/python-source-scroll/)、[Rust 源码长卷](https://zyaochen.github.io/rust-source-scroll/)、[SRE-Runtime](https://zyaochen.github.io/sre-runtime/)。
 
 ---
 

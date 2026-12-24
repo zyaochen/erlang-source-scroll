@@ -363,7 +363,6 @@ ftruncate(16, 67108864)                    = -1 EFBIG  # 64 MiB 载体截断直�
 ## 延伸阅读
 
 - 本书相邻篇：[ERL-01 Eterm 位标记与装箱](./01-eterm-tagging-box-atoms.md)、[ERL-02 Binary 四种内部表示与位串](./02-binaries-subbin-refc-bitstrings.md)、[ERL-06 编译器管线与 BEAM SSA](./06-compiler-pipeline-core-ssa.md)、[ERL-07 BEAM 寄存器虚拟机与模块加载器](./07-beam-isa-loader-registers.md)、[ERL-09 软实时调度器与 4000 归约抢占](./09-scheduler-reductions-preemption.md)、[ERL-19 热代码升级与双版本代码表](./19-code-loading-hot-upgrade-purge.md)、[ERL-22 生产追踪与 Trace Sessions](./22-tracing-recon-crash-dumps-observer.md)。
-- 跨语言兄弟书：[Python 源码长卷](https://zyaochen.github.io/python-source-scroll/)（PEP 659 特化与 Copy-and-Patch JIT 对照）、[Go 源码长卷](https://zyaochen.github.io/go-source-scroll/)（SSA 静态编译）、[Rust 源码长卷](https://zyaochen.github.io/rust-source-scroll/)（LLVM AOT 代码生成）、[SRE-Runtime](https://zyaochen.github.io/sre-runtime/)（多语言运行时剖析与容器边界）。
 
 ---
 

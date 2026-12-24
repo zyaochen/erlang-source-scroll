@@ -403,7 +403,6 @@ OTP 26 在 BeamAsm 中把连续固定大端段合入 64-bit 寄存器，令 `bas
 ## 延伸阅读
 
 - **本书相邻篇目**：[ERL-01](./01-eterm-tagging-box-atoms.md)（Boxed Header 与 64-bit Eterm 词模型）、[ERL-03](./03-tuples-lists-maps-records.md)（复合结构词开销与复制成本）、[ERL-04](./04-process-pcb-heap-stack-mailbox.md)（`hibernate/0` 瘦身与老年代清理）、[ERL-08](./08-beamasm-jit-x86-arm64.md)（BeamAsm JIT 寄存器分配与融合）、[ERL-12](./12-per-process-gc-generational-mso.md)（Cheney 复制 GC 与 MSO 全貌）、[ERL-13](./13-erts-alloc-carriers-fragmentation.md)（`binary_alloc` 载体碎片治理）、[ERL-14](./14-ets-concurrency-tables-decentralized.md)（ETS 独立存储与 Refc Binary 所有权）。
-- **兄弟书横向对照**：[Go 源码长卷](https://zyaochen.github.io/go-source-scroll/)（`[]byte` 切片钉死与三色 GC）、[Rust 源码长卷](https://zyaochen.github.io/rust-source-scroll/)（`Bytes`/`Arc<[u8]>` 零拷贝切片）、[Python 源码长卷](https://zyaochen.github.io/python-source-scroll/)（`bytes`/`memoryview` 缓冲协议）、[SRE-Runtime](https://zyaochen.github.io/sre-runtime/)（多语言堆外内存与分配器碎片治理）。
 
 ---
 

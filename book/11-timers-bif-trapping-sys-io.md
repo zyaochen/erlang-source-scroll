@@ -327,7 +327,6 @@ static BOOLEAN_T recv_create_bin(ErlNifBinary *bufP, size_t size, ErlNifBinary *
 ## 延伸阅读
 
 - 本书相邻篇：[ERL-02 Binary 四种内部表示与 Refc 陷阱](./02-binaries-subbin-refc-bitstrings.md)、[ERL-03 Map 与 OTP 29 Native Records](./03-tuples-lists-maps-records.md)、[ERL-09 4000 归约抢占与 Run Queue 均衡](./09-scheduler-reductions-preemption.md)、[ERL-10 Port、NIF 与 Dirty Scheduler 隔离](./10-dirty-schedulers-nifs-ports.md)、[ERL-12 每进程分代复制 GC 与 MSO](./12-per-process-gc-generational-mso.md)、[ERL-22 生产追踪与 msacc 诊断](./22-tracing-recon-crash-dumps-observer.md)。
-- 跨语言兄弟书：[Go 源码长卷](https://zyaochen.github.io/go-source-scroll/)（Go `netpoll` 与四叉堆定时器）、[Rust 源码长卷](https://zyaochen.github.io/rust-source-scroll/)（Tokio 分层时间轮与 `mio` / `epoll`）、[Python 源码长卷](https://zyaochen.github.io/python-source-scroll/)（事件循环与无 GIL 并发边界）、[SRE-Runtime](https://zyaochen.github.io/sre-runtime/)（线上运行时系统调用与尾延迟治理）。
 
 ---
 
