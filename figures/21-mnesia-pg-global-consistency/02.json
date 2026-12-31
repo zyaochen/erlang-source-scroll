@@ -35,7 +35,7 @@
     {
       "name": "disc_only_copies",
       "subtitle": "DETS (.DAT)",
-      "badge": "2 GiB 硬天花板",
+      "badge": "2 GiB 硬上限",
       "tone": "red",
       "cells": [
         "磁盘哈希表 + 32 阶伙伴分配器，写缓存滞留",

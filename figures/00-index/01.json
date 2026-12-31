@@ -30,7 +30,7 @@
     {
       "era": "OTP 22–24",
       "title": "BeamAsm JIT 与有序信号",
-      "problem": "分布网大包 HOL 阻断心跳；传统解释器算力逼近天花板；别名/链接缺形式证明",
+      "problem": "分布网大包 HOL 阻断心跳；传统解释器算力逼近上限；别名/链接缺形式证明",
       "breakthrough": "64 KiB 分布分片、BeamAsm x86-64/ARM64 模板 JIT、TLA+ 证明新 Link 协议与 Process Alias",
       "new_pain": "全局唯一 tracer 冲突；非传递网络分区仍可撕裂 global 注册表",
       "tone": "blue"

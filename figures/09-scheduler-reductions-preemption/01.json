@@ -1,7 +1,7 @@
 {
   "type": "evolution_chain",
   "title": "BEAM 调度器四代演进：从单核协作到每核无锁均衡",
-  "subtitle": "每一次多核扩展都逼出上一代锁设计的硬天花板（OTP R11B–29.2）",
+  "subtitle": "每一次多核扩展都逼出上一代锁设计的硬瓶颈（OTP R11B–29.2）",
   "badge": "演进链",
   "width": 1240,
   "cols": 4,

@@ -72,7 +72,7 @@
 <rect x="946.5" y="144.0" width="34" height="17" rx="4" fill="#DC2626" opacity="0.14"/><text x="963.5" y="156.0" text-anchor="middle" font-size="11" font-weight="700" fill="#DC2626">痛点</text>
 <text x="986.5" y="156.0" font-size="12.5" fill="#2B2D42">海量进程节点触发全局扫描时</text>
 <text x="986.5" y="174.0" font-size="12.5" fill="#2B2D42">易现瞬时内存尖峰，重复 put</text>
-<text x="986.5" y="192.0" font-size="12.5" fill="#2B2D42">误引爆全局 GC</text>
+<text x="986.5" y="192.0" font-size="12.5" fill="#2B2D42">误触发全局 GC</text>
 <rect x="946.5" y="204.0" width="34" height="17" rx="4" fill="#15803D" opacity="0.14"/><text x="963.5" y="216.0" text-anchor="middle" font-size="11" font-weight="700" fill="#15803D">破局</text>
 <text x="986.5" y="216.0" font-size="12.5" fill="#2B2D42">改用 processes_iterator/0</text>
 <text x="986.5" y="234.0" font-size="12.5" fill="#2B2D42">（#9182），OTP 28.4 新增</text>

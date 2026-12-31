@@ -29,7 +29,7 @@
 
 ---
 
-## 第 1 章 · Mnesia 存储引擎与持久化管线：三种副本类型、日志转储与 DETS 2 GiB 硬天花板
+## 第 1 章 · Mnesia 存储引擎与持久化管线：三种副本类型、日志转储与 DETS 2 GiB 硬上限
 
 ### 1.1 `#cstruct` 元数据与三种副本类型的底层落地
 
@@ -72,7 +72,7 @@ DcdInfo#file_info.size =< (DclInfo#file_info.size * Mul)
 
 满足 $`\text{size}(\text{Tab.DCD}) \le \text{size}(\text{Tab.DCL}) \times \text{dc\_dump\_limit}`$（默认 4）时，转储器放弃追加 `.DCL`，改调 `mnesia_log:ets2dcd(Tab)` 将整张内存 ETS 重写进 `Tab.DCD` 并清空旧 `.DCL`。该策略把冷启动重放压在表体积 25% 以内，却会在数百 MiB 热更新表上引发周期性整表写盘抖动；一旦下一轮 1,000 次写入先于上次转储到达，`mnesia_controller` 即报过载，需调大 `dump_log_write_threshold` 并启用 `dump_log_load_regulation = true` 对齐磁盘吞吐。
 
-### 1.3 DETS 32 阶伙伴分配器与 2 GiB 硬天花板拆解
+### 1.3 DETS 32 阶伙伴分配器与 2 GiB 硬上限拆解
 
 `disc_only_copies` 的 2 GiB 物理硬顶写在 `lib/stdlib/src/dets_utils.erl:470-577`：
 

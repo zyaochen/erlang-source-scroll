@@ -10,7 +10,7 @@
 
 - **结论 1（8/12 B 入口跳板与四轮无阻塞切换）**：BeamAsm 在每函数入口预留 `BEAM_ASM_FUNC_PROLOGUE_SIZE` 跳板（x86-64 为 8 B，ARM64 为 12 B），50,000 函数仅占 390.6 / 585.9 KiB；启停经 W^X 可写镜像改写单字节，借双代 `GenericBp` 与四轮 Thread Progress 热装卸，OTP 29 PR `#10207` 同步消除了 `call_time`/`call_memory` 采样停顿。
 - **结论 2（OTP 27–29 多会话隔离与强句柄自动回收）**：旧版 `erlang:trace/3` 共用全局 `erts_trace_session_0` 易致工具互踩；OTP 27 `ErtsTraceSession` 以挂有 `tracer_session_destructor` 的 Magic Binary 做强句柄，GC 回收后经 Aux 作业沿 `ALIVE -> CLEARING -> DEAD` 自清断点，OTP 28 `trace:system/3` 将系统事件监控并入多会话。
-- **结论 3（无限制 `dbg` 秒级打爆邮箱，限流是硬前提）**：热点 200k calls/s + `return_trace`（2 KiB/条）在默认 TTY（5k msg/s）下以 771.48 MiB/s 净堆积，5.31 s 即耗尽 4 GiB 余量；全进程开 `send`/`receive` 更会引发自放大风暴。`recon_trace` 设 `{10, 100}`（100 msg/s，1 KiB/条下 100.0 KiB/s）可将净堆积速率比仅 `call` 裸 `dbg`（195k msg/s）压低 1,950 倍、比 `call + return_trace`（395k msg/s）压低 3,950 倍并随 Shell 断连自动清场。
+- **结论 3（无限制 `dbg` 秒级耗尽邮箱，限流是硬前提）**：热点 200k calls/s + `return_trace`（2 KiB/条）在默认 TTY（5k msg/s）下以 771.48 MiB/s 净堆积，5.31 s 即耗尽 4 GiB 余量；全进程开 `send`/`receive` 更会引发自放大风暴。`recon_trace` 设 `{10, 100}`（100 msg/s，1 KiB/条下 100.0 KiB/s）可将净堆积速率比仅 `call` 裸 `dbg`（195k msg/s）压低 1,950 倍、比 `call + return_trace`（395k msg/s）压低 3,950 倍并随 Shell 断连自动清场。
 - **结论 4（`msacc` 七态零锁拆解真实 CPU 归属）**：`erl_msacc.c` 为托管线程在 TSD 无锁累加计数，200k 次/秒切换按 15 ns 仅耗 0.300% CPU；在同为 OS `top` 80.0% 忙碌（`realtime` 墙钟口径）的 16 核节点上，直接区分健康计算（`emulator` 占墙钟 68.0% / 活跃比 85.0%）、忙等虚高（`busy_wait` 52.0%）、GC 颠簸（54.0%）与 ETS/Aux 争用（48.0%）。
 - **结论 5（Crash Dump 时空双界与 OTP 29 混合加密）**：16 GiB 节点全量转储膨胀至 34.41 GiB（50 MiB/s 写 704.6 s），线上须配 `ERL_CRASH_DUMP_SECONDS` 与 `ERL_CRASH_DUMP_BYTES`。OTP 29（PR `#10993`）支持 `--enable-encrypted-crash-dumps` 与 `ERL_CRASH_DUMP_PUBLIC_KEY`，启动期以 RSA（≥2048 bit）或 ML-KEM 预封装 AES-256-CBC 密钥并擦除明文，崩溃以 `ENC0` 头部加 128 B 流式密文落盘。
 
@@ -375,21 +375,21 @@ erlang:garbage_collect().
 - **根因定位**：对照 `erl_trace.c:1438–1475` 的 `trace_gc()`，OTP 27.0 将单会话改造为遍历 `first_ref` 链表时，保留了在循环体内分配临时堆 `o_hp` 构造 GC 列表 `msg` 并在循环末尾即刻 `erts_free(ERTS_ALC_T_TMP, o_hp)` 的旧写法。第二条会话步入时见 `msg` 非空直接复用悬空指针拷贝发送，瞬间触发 Use-After-Free 段错误。
 - **修复与启示**：PR `#11623`（2026 年 10 月 14 日合入 OTP 29.1.2 / 28.5.0.8 / 27.3.4.19）将 `o_hp` 移至循环外统一释放。当线上并跑常驻 APM 与临时排障 Session 时，升级补丁前先在预发环境演练双会话叠加，可提前拦住同类内核竞态。
 
-### 5.3 【公开事故】全进程 `dbg:p(processes, [s, r])` 与 Observer 全选收发引爆自放大风暴与死锁（`erlang/otp#6265`，2022）
+### 5.3 【公开事故】全进程 `dbg:p(processes, [s, r])` 与 Observer 全选收发触发自放大风暴与死锁（`erlang/otp#6265`，2022）
 
 - **现象与一手证据**：2022 年 8 月 31 日，`erlang/otp#6265` 记录了两条常见自毁操作 [[29]](https://github.com/erlang/otp/issues/6265)：其一，在 `observer:start()` 的「Trace overview」点击「Add all」并勾选 `send`/`receive` 启动追踪，Observer 随即崩溃或死锁；其二，执行 `dbg:tracer(), dbg:p(processes, [s, r]).` 后，默认 TTY 处理器每打印一条记录都触发新的 I/O 收发消息，引发 $`N \to N^2`$ 无限自放大循环。
 - **根因与工程启示**：OTP 维护者确认 `processes`/`all` 涵盖控制台 `group_leader` 与 `wx` 图形进程，把追踪输出送回被追踪 I/O 通道必然形成正反馈振荡或死锁。线上对收发追踪统一锁定单 PID、配 `trace:send/3` / `trace:recv/3` Match Spec，输出指向 `dbg:trace_port(file, ...)` 回绕文件或限流自定义 Tracer。
 
-### 5.4 【示意】64 核高频路由节点无限制 `dbg` 打爆邮箱与 Crash Dump 超时截断算例
+### 5.4 【示意】64 核高频路由节点无限制 `dbg` 耗尽邮箱与 Crash Dump 超时截断算例
 
 以下为按机制构造的示意场景，数字为算例（不含任何真实企业，全部数值由复算脚本按 OTP 29.2 参数生成）。
 
 - **场景设定**：64 核网关路由节点配 32 GiB 容器内存，稳态 RSS 为 24.0 GiB（400,000 进程、ETS 与 TLS 缓冲），剩余安全余量 8.0 GiB；热点 `router:dispatch/3` 吞吐 250,000 calls/s。远程 Shell 无限制执行 `dbg:p(all, c)` 与 `dbg:tpl(router, dispatch, 3, [{'_', [], [{return_trace}]}])`。
-- **11.28 秒打爆内存**：`call` + `return_from` 合计产生 500,000 msg/s × 1.5 KiB（1,536 B）= 732.42 MiB/s；默认 TTY 处理器仅消费 4,000 msg/s（5.86 MiB/s），净堆积 496,000 msg/s（726.56 MiB/s），$`8{,}192 / 726.56 = 11.28\text{ s}`$ 即耗尽 8.0 GiB 余量。
+- **11.28 秒耗尽内存**：`call` + `return_from` 合计产生 500,000 msg/s × 1.5 KiB（1,536 B）= 732.42 MiB/s；默认 TTY 处理器仅消费 4,000 msg/s（5.86 MiB/s），净堆积 496,000 msg/s（726.56 MiB/s），$`8{,}192 / 726.56 = 11.28\text{ s}`$ 即耗尽 8.0 GiB 余量。
 - **Crash Dump 写盘超时陷阱**：若由 `erts_alloc` 率先触发转储，24 GiB 按 1.85 倍文本/Base64 膨胀达 44.40 GiB，150 MiB/s 存储卷需写 303.1 s（5.05 分钟）；在 `ERL_CRASH_DUMP_SECONDS=30` 下仅落盘 4.39 GiB（9.90%），于深堆与 `=atoms`/`=end` 前被强行截断。
 - **安全基线对照**：改用 `recon_trace:calls({router, dispatch, MatchSpec}, {20, 100})`（上限 200 msg/s = 0.29 MiB/s），流量比裸 `dbg` 净堆积压低 2,480 倍且越限自动撤断点；同时预设 `ERL_CRASH_DUMP_BYTES=536870912`（512 MiB）与 `ERL_CRASH_DUMP_SECONDS=15`，512 MiB 前段摘要在 150 MiB/s 盘上 3.41 s 即完成落盘并带 `=abort` 退出，兼顾取证与秒级恢复。
 
-![无限制追踪与限流对照：秒级打爆邮箱对比安全熔断](assets/22-tracing-recon-crash-dumps-observer/fig-09.svg)
+![无限制追踪与限流对照：秒级耗尽邮箱对比安全熔断](assets/22-tracing-recon-crash-dumps-observer/fig-09.svg)
 
 ---
 

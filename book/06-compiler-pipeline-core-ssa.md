@@ -22,7 +22,7 @@
 | 第 2 章 | BEAM SSA 如何建模异常与类型格？类型信息怎样喂给 JIT？ | `#b_blk{}`、`?EXCEPTION_BLOCK`、6 大界常数、`Type` Chunk v4 | `+dssa`、`+dssaopt`、`beam_disasm:file/1` |
 | 第 3 章 | 不可变语言如何做原地更新？OTP 29.2 为何摘除破坏性更新？ | `beam_ssa_alias`、`beam_ssa_ss`、三阶段 `destructive_update` | `+dssaopt`、`beam_lib:chunks/2` |
 | 第 4 章 | 如何确认位语法与选择性接收已优化？为何需强弱两遍验证器？ | `beam_ssa_bsm`、`beam_ssa_recv`、`beam_validator`、`%ssa%` | `+bin_opt_info`、`+recv_opt_info`、`+diffable` |
-| 第 5 章 | 字面量污染、验证器指数退化与值域发散如何引爆？ | `CVE-2026-133560`、`#5915`、`#11534` + 8,000 子句算例 | `erlc +time`、单模块开关对照 |
+| 第 5 章 | 字面量污染、验证器指数退化与值域发散如何触发？ | `CVE-2026-133560`、`#5915`、`#11534` + 8,000 子句算例 | `erlc +time`、单模块开关对照 |
 | 第 6 章 | OTP 升级、大生成代码与热路径上线前按什么阈值排雷？ | 12 项量化门禁、分片策略与回归清单 | `rebar3`/`mix`、`xref`、`{check_ssa, post_ssa_opt}` |
 
 ---

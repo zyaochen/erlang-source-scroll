@@ -1,7 +1,7 @@
 {
   "type": "evolution_chain",
   "title": "BEAM 编译器四代演进：从栈式直译到 SSA 别名与安全收紧",
-  "subtitle": "每代中间表示升级都为了突破上一代局部优化的天花板（R5B–OTP 29.2）",
+  "subtitle": "每代中间表示升级都为了突破上一代局部优化的上限（R5B–OTP 29.2）",
   "badge": "演进链",
   "width": 1240,
   "cols": 4,

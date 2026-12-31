@@ -134,7 +134,7 @@ OTP 22.1+ 引入 `fast_update_index` 后，OTP 29.2 写路径分五条分支 [[1
 
 ---
 
-## 第 3 章 · `erts_literal_area_collector`：非立即数更新如何引爆全节点字面量扫描与 GC 风暴
+## 第 3 章 · `erts_literal_area_collector`：非立即数更新如何触发全节点字面量扫描与 GC 风暴
 
 ### 3.1 `delete_tuple()` 的分水岭：`is_immed(tuple_val(term)[2])` 裁定生死
 
@@ -277,7 +277,7 @@ persistent_term:put(key, {MRef, MRef}),
 - **现象与一手证据**：2026 年 12 月 16 日 `erlang/otp#12432` 披露，当持久项 A 存有 4,096 B Refc Binary，进程用 `binary:part(persistent_term:get(A), ...)` 切出 Sub-binary 存入持久项 B，待擦除/替换 A（或该 Sub-binary 切自被 `code:purge/1` 的模块常量池）后，读 `persistent_term:get(B)` 会返回已被释放复用的脏内存；存入前调用 `binary:copy/1` 的 20 轮对照全部完好 [[30]](https://github.com/erlang/otp/issues/12432)。
 - **根因与修复**：`put_common()` 虽置 `info.copy_literals = 1` [[1]](https://github.com/erlang/otp/blob/OTP-29.2/erts/emulator/beam/erl_bif_persistent.c)，但 `copy_shared_perform()` 在处理指向另一字面量区 Refc Binary 的 Sub-binary 时漏走 `BIN_REF_SUBTAG` 引用计数递增分支，使 B 持有 A 底层 `Binary` 视图却未计引用。A 释放时 `erts_release_literal_area()` 归零释放缓冲区，B 沦为释放后读取（Use-After-Free）。John Högberg 于 2026 年 12 月 18 日通过 PR `#12434` 修复该边界缺陷 [[30]](https://github.com/erlang/otp/issues/12432)。在旧版 OTP 上，将外部切片 Sub-binary 写入 `persistent_term` 前显式 `binary:copy/1` 既规避该缺陷，也防小切片长期钉死大父二进制。
 
-### 5.4 【示意】64 核 50 万长连接网关每 10 秒刷新 128 KiB 路由表引爆字面量 GC 积压与分片计数器治理算例
+### 5.4 【示意】64 核 50 万长连接网关每 10 秒刷新 128 KiB 路由表触发字面量 GC 积压与分片计数器治理算例
 
 以下为按机制构造的示意场景，数字为算例（不含真实企业，全部数值由复算脚本按 OTP 29.2 参数生成）。
 
