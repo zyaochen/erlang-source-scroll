@@ -2,7 +2,7 @@
   "title": "Erlang 源码长卷",
   "repo": "erlang-source-scroll",
   "github_user": "zyaochen",
-  "author": "chenziyao",
+  "author": "zyaochen",
   "description": "Erlang 源码长卷：BEAM 虚拟机、BeamAsm JIT、软实时抢占调度、每进程 GC、ETS、监督树与分布网的 22 篇手绘演进读本",
   "prefix": "ERL",
   "stages": [

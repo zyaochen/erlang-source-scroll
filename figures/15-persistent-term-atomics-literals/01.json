@@ -33,7 +33,7 @@
     {
       "era": "OTP 28–29.2",
       "title": "迭代扫描与防误写",
-      "problem": "海量进程节点触发全局扫描时易现瞬时内存尖峰，重复 put 误引爆全局 GC",
+      "problem": "海量进程节点触发全局扫描时易现瞬时内存尖峰，重复 put 误触发全局 GC",
       "breakthrough": "改用 processes_iterator/0（#9182），OTP 28.4 新增 put_new/2 与 29.2 柔性字面量区",
       "new_pain": "非立即数替换仍触发全节点进程扫描，须严守只读与批量更新边界",
       "tone": "green"

@@ -47,9 +47,9 @@
 <text x="433.2" y="233.5" text-anchor="middle" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11.0" fill="#DC2626">迟到 noconnection(7)</text>
 <rect x="334.8" y="329.1" width="123.9" height="20.0" rx="6" fill="#FCFBF7" stroke="#15803D" stroke-width="1.1" opacity="0.96"/>
 <text x="396.7" y="343.0" text-anchor="middle" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11.0" fill="#15803D">新建 ErtsELink(8)</text>
-<line x1="366.0" y1="236.5" x2="286.0" y2="214.5" stroke="#6D28D9" stroke-width="1.0" stroke-dasharray="3 3" opacity="0.45"/>
-<rect x="234.1" y="204.5" width="103.7" height="20.0" rx="6" fill="#FCFBF7" stroke="#6D28D9" stroke-width="1.1" opacity="0.96"/>
-<text x="286.0" y="218.3" text-anchor="middle" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11.0" fill="#6D28D9">7 != 8 静默丢弃</text>
+<line x1="366.0" y1="236.5" x2="446.0" y2="258.5" stroke="#6D28D9" stroke-width="1.0" stroke-dasharray="3 3" opacity="0.45"/>
+<rect x="394.1" y="248.5" width="103.7" height="20.0" rx="6" fill="#FCFBF7" stroke="#6D28D9" stroke-width="1.1" opacity="0.96"/>
+<text x="446.0" y="262.3" text-anchor="middle" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, BlinkMacSystemFont, sans-serif" font-size="11.0" fill="#6D28D9">7 != 8 静默丢弃</text>
 <rect x="34.0" y="576.0" width="1072.0" height="34.5" rx="8.0" fill="#F7F3E8" fill-opacity="0.9"/><path d="M 42.7 576.1 Q 570.5 577.0, 1097.7 575.5 Q 1105.5 575.9, 1106.2 584.7 Q 1105.8 594.4, 1106.5 602.7 Q 1106.2 610.3, 1098.0 610.5 Q 569.0 610.7, 42.4 611.1 Q 34.1 610.6, 34.0 602.2 Q 34.3 592.5, 34.2 583.5 Q 33.5 576.6, 42.4 575.6" fill="none" stroke="#C7BEAA" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/><path d="M 41.6 576.8 Q 569.6 575.8, 1098.0 576.8 Q 1105.4 576.1, 1105.7 584.6 Q 1107.2 593.3, 1106.9 602.1 Q 1106.1 610.6, 1097.2 610.8 Q 568.8 612.1, 42.1 610.8 Q 33.9 611.3, 34.0 602.9 Q 32.5 592.2, 34.8 584.4 Q 33.3 575.6, 42.2 576.1" fill="none" stroke="#C7BEAA" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
 <text x="46.0" y="596.0" font-size="12.5" fill="#5C6378">注：来源：OTP 29.2 erl_monitor_link.h:560-572、erl_proc_sig_queue.c:4693-4706 与 dist.c:302-345。</text>
 </svg>

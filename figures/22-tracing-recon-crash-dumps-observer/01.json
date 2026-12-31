@@ -35,7 +35,7 @@
       "title": "Trace Sessions 与加密转储",
       "problem": "多工具冲突、僵尸断点残留与转储明文泄露",
       "breakthrough": "强弱引用多会话 + trace:system/3 + ENC0 混合加密",
-      "new_pain": "高频无限制追踪仍可秒级打爆 Tracer 邮箱",
+      "new_pain": "高频无限制追踪仍可秒级耗尽 Tracer 邮箱",
       "tone": "green"
     }
   ],

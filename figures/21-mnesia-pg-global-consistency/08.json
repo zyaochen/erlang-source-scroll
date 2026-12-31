@@ -8,7 +8,7 @@
     {"id": "q1", "kind": "question", "label": "数据是否只需进程存活期可见、允许短暂最终一致？"},
     {"id": "o_pg", "kind": "recommend", "label": "采用 OTP 23–29 pg / data_publisher", "detail": "按业务切 Scope 隔离覆盖网，本地 ETS 无锁读 + 增量广播，天然容忍分区重连自收敛", "tone": "green"},
     {"id": "q2", "kind": "question", "label": "强一致数据是否超过百兆或需复杂查询与高写入？"},
-    {"id": "o_ext", "kind": "recommend", "label": "外置专业数据库（PostgreSQL / FoundationDB / TiKV）", "detail": "避开 BEAM 堆内存压力、DETS 2 GiB 硬天花板与全连接网状扩展瓶颈", "tone": "blue"},
+    {"id": "o_ext", "kind": "recommend", "label": "外置专业数据库（PostgreSQL / FoundationDB / TiKV）", "detail": "避开 BEAM 堆内存压力、DETS 2 GiB 硬上限与全连接网状扩展瓶颈", "tone": "blue"},
     {"id": "q3", "kind": "question", "label": "是否容忍公有云网络分区且要求分区后自动安全收敛？"},
     {"id": "o_raft", "kind": "recommend", "label": "采用 Ra / Khepri（Raft 多数派状态机）", "detail": "单 Leader 序列化写 + 多数派提交，少数派停写防脑裂，重连自动增量追平（RabbitMQ 4.3 路线）", "tone": "teal"},
     {"id": "o_mnesia", "kind": "recommend", "label": "仅限小集群局域网静态元数据用 Mnesia disc_copies", "detail": "限 ≤5 节点稳定局域网，配 majority=true 与外部选主演练，避免增长型表用 disc_only_copies", "tone": "amber"},

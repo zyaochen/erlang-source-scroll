@@ -24,7 +24,7 @@
 | 第 2 章 | `gen_server:call` 超时后为何不再污染调用方邮箱？ | `[{alias, demonitor}]`、`[alias\|Mref]`、`continue`、`hibernate/0` | `gen_server:send_request/4`、`beam_ssa_recv` |
 | 第 3 章 | `gen_statem` 如何保证切态时事件与定时器不乱序？ | 双回调模式、`postpone` 回灌、`t0q`、三类超时与墓碑 Map | `sys:statistics/2`、`gen_statem` 调试日志 |
 | 第 4 章 | 单个热 `gen_server` 如何拖垮多核节点？怎么加背压？ | M/M/1、僵尸计算、重试放大、`send_request` 窗口、`credit_flow` | `process_info(Pid, message_queue_len)`、`recon:proc_count/2` |
-| 第 5 章 | 邮箱扫描雪崩、单点超时与状态机解析缺陷如何引爆？ | Discord 2026、`otp#10282`、`#12424`/`#12425` + 校验器算例 | `recon:proc_window/3`、`erlang:system_monitor/2` |
+| 第 5 章 | 邮箱扫描雪崩、单点超时与状态机解析缺陷如何触发？ | Discord 2026、`otp#10282`、`#12424`/`#12425` + 校验器算例 | `recon:proc_window/3`、`erlang:system_monitor/2` |
 | 第 6 章 | 上线前与排障中按什么阈值逐项排查行为体风险？ | 12 项量化核查、邮箱水位熔断与超时治理基线 | `recon` / `sys` / `erlang:process_info/2` |
 
 ---
@@ -275,7 +275,7 @@ $`\rho \le 0.70`$ 时 P99 仅 3.07 ms，越过 0.90 陡升，0.99 时达 92.10 m
 
 ### 4.2 重试放大与多跳级联雪崩：从 1 跳 3.00x 到 3 跳 27x
 
-超时后无退避重试会把瞬时过载引爆为持久风暴。最多重试 $`k`$ 次、超时率 $`p`$ 时，单跳放大 $`A(k, p) = \sum_{i=0}^{k} p^i`$：$`p \to 1`$ 时重试 1/2/3/5 次放大 2.00x/3.00x/4.00x/6.00x；$`p = 0.80`$ 时重试 2/3 次也达 2.44x/2.95x。$`h`$ 跳每层重试 $`r`$ 次最坏放大 $`A_{\text{chain}} = (1 + r)^h`$：
+超时后无退避重试会把瞬时过载放大为持久风暴。最多重试 $`k`$ 次、超时率 $`p`$ 时，单跳放大 $`A(k, p) = \sum_{i=0}^{k} p^i`$：$`p \to 1`$ 时重试 1/2/3/5 次放大 2.00x/3.00x/4.00x/6.00x；$`p = 0.80`$ 时重试 2/3 次也达 2.44x/2.95x。$`h`$ 跳每层重试 $`r`$ 次最坏放大 $`A_{\text{chain}} = (1 + r)^h`$：
 
 | 调用链深度 $`h`$ | $`r = 1`$ | $`r = 2`$ | $`r = 3`$ |
 |---|---|---|---|

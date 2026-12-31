@@ -1,6 +1,6 @@
 {
   "type": "spacetime",
-  "title": "无限制追踪与限流对照：秒级打爆邮箱对比安全熔断",
+  "title": "无限制追踪与限流对照：秒级耗尽邮箱对比安全熔断",
   "subtitle": "64 核路由节点 250k calls/s + return_trace（1.5 KiB/条）下两种追踪路径的 15 秒演化",
   "badge": "算例对照",
   "width": 1220,

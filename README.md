@@ -4,6 +4,10 @@
 
 正文在 [`book/`](book/README.md)，从总览 ERL-00 读起。在线阅读：<https://zyaochen.github.io/erlang-source-scroll/>；本地预览：`pip install -r docs-site/requirements.txt && mkdocs serve`。
 
+所属系列：[语言源码长卷与 nginx](https://zyaochen.github.io/lang.html)（跨书检索与运行时对比实验台）。
+
+所属系列：[语言源码长卷与 nginx](https://zyaochen.github.io/lang.html)（跨书检索与运行时对比实验台）。
+
 ## 这本书在做什么
 
 Erlang 与 BEAM 走过四十年，真正让它至今屹立于即时通讯、物联网消息队列与软实时网关核心的，是 ERTS 如何在同一台物理机上托起数百万并发 Actor：用 64 位低位标签压缩对象表示、靠每进程私有堆与复制 GC 消除全局停顿、借 4000 Reductions 抢占与 Dirty Scheduler 隔离保住尾延迟、再以双版本代码表与监督树把故障爆炸半径锁死在局部边界。
@@ -12,7 +16,7 @@ Erlang 与 BEAM 走过四十年，真正让它至今屹立于即时通讯、物�
 
 - **22 篇正文 + 1 篇总览**，六阶段：值、进程与邮箱 → 编译与 BeamAsm JIT → 调度、抢占与外部边界 → 并发存储与内存回收 → OTP 容错与热代码演化 → 分布式集群与生产诊断
 - **199 张手绘 SVG**（每篇 9 张 + 总览 1 张，统一由 [sketch-figure](https://github.com/zyaochen/skills) 引擎在 spec 上确定性生成，禁止 `<foreignObject>` 与外链字体）
-- **66 起公开事故**（全部来自 Erlang/OTP Issue / CVE / GHSA 与 RabbitMQ、EMQX、Discord、CouchDB、Heroku、Riak 等团队公开复盘）与 22 份纯标准库可复算 Python 算例脚本
+- **66 起公开事故**（全部来自 Erlang/OTP Issue / CVE / GHSA 与 RabbitMQ、EMQX、Discord、CouchDB、Heroku、Riak 等团队公开复盘）与 **6 条单命令探针**（[`probes/`](probes/README.md)：用本机 `erl`/`erlc` 直接观察项字长、BEAM 汇编、Reductions、Flatmap/HAMT、sub-binary 与 GC 统计）
 - **656 条一手引用**，全部来自 erlang.org/doc、erlang.org/eeps、erlang/otp 源码与公开工程复盘
 
 它不教「Erlang 语法入门」。它聚焦在：BEAM 虚拟机怎么排内存、怎么调度、怎么容错、为什么在特定边界下会 OOM 或雪崩、以及跨版本演进替换了什么。
@@ -33,6 +37,7 @@ Erlang 与 BEAM 走过四十年，真正让它至今屹立于即时通讯、物�
 | `book/NN-slug.md` | 第 NN 篇正文，文件名编号与标题里的 `ERL-NN` 一致 |
 | `book/assets/NN-slug/fig-KK.svg` | 配图 SVG（已生成可直接浏览） |
 | `figures/NN-slug/KK.json` | 配图 spec：判断句标题、结构要素、数字与来源 |
+| `probes/` | 单命令编译器/运行时探针，说明见 [`probes/README.md`](probes/README.md) |
 | `book.json` | 篇号前缀、阶段名与门禁阈值 |
 | `tools/check_book.py` | 全书门禁：标题格式、引用一一对应、配图标题对账、Runbook 清单、篇幅与禁用词 |
 | `tools/build_figures.py` | 从 spec 生成 SVG；`--check` 校验已提交的 SVG 是否与 spec 一致 |
@@ -49,7 +54,7 @@ python3 tools/build_figures.py --check    # 配图 spec ↔ SVG 一致性
 
 ## 限制
 
-- 所有事实只用公开来源。「公开事故」标【公开事故】并附复盘或通告链接；按机制构造的算例标【示意】，参数可由对应算例脚本复算。
+- 所有事实只用公开来源。「公开事故」标【公开事故】并附复盘或通告链接；按机制构造的算例标【示意】，参数与算式在正文给出；`probes/` 仅作机制层面的可复现观察，不替代真实线上负载压测。
 - 算例与布局模型锚定 64 位架构与 Erlang/OTP 29.2（ERTS 17.1.3）源码，不替代真实线上负载的基准压测。
 - 内部结构体字段、默认值与实验特性（如 EEP 79 Native Records）随 OTP 迭代会持续变化。如发现过期或疏漏，欢迎提 Issue。
 

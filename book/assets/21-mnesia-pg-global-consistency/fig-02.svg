@@ -58,7 +58,7 @@
 <rect x="32.0" y="318.0" width="6" height="74.0" rx="3" fill="#DC2626" opacity="0.82"/>
 <text x="46.0" y="337.0" font-family="'HanziPen SC', 'Kaiti SC', 'STKaiti', 'LXGW WenKai', 'Comic Sans MS', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" font-weight="700" fill="#991B1B">disc_only_copies</text>
 <text x="46.0" y="356.0" font-size="11" fill="#5C6378">DETS (.DAT)</text>
-<rect x="46.0" y="361.0" width="102.1" height="18" rx="9" fill="#FEE2E2" stroke="#DC2626" stroke-width="1"/><text x="97.0" y="373.5" text-anchor="middle" font-size="10.5" font-weight="700" fill="#991B1B">2 GiB 硬天花板</text>
+<rect x="46.0" y="361.0" width="89.0" height="18" rx="9" fill="#FEE2E2" stroke="#DC2626" stroke-width="1"/><text x="90.5" y="373.5" text-anchor="middle" font-size="10.5" font-weight="700" fill="#991B1B">2 GiB 硬上限</text>
 <path d="M 215.0 322.0 C 216.0 343.8, 214.4 366.2, 215.3 388.1" fill="none" stroke="#E5DFD3" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
 <text x="225.0" y="337.0" font-size="12.2" fill="#2B2D42">磁盘哈希表 + 32 阶伙伴分配器，写</text>
 <text x="225.0" y="355.0" font-size="12.2" fill="#2B2D42">缓存滞留</text>

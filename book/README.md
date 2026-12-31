@@ -10,7 +10,7 @@
 
 Erlang 走过四十年，支撑其从电信交换机走到即时通讯、物联网消息队列与高可用软实时基础设施的，从来不是某项奇技淫巧，而是 BEAM/ERTS 如何在共享同一物理机的数百万 Actor 之间，靠隔离堆、4000 Reductions 抢占、有序异步信号、每进程 GC、双版本代码表与监督树把尾延迟和爆炸半径锁死在单进程边界内。全书按「机制 → 源码 → 演进」三步串起一条完整源码长卷：
 
-- **机制**：每个抽象在语言、ERTS 与 OTP 层的精确语义、不变量和常见陷阱，配最小反例与可复算的词/字节/时延算例。
+- **机制**：每个抽象在语言、ERTS 与 OTP 层的精确语义、不变量和常见陷阱，配最小反例与可直接手算核对的词/字节/时延算例。
 - **源码**：直接锚定 **Erlang/OTP 29.2** 一手源码（tag `OTP-29.2`，commit `4a11817e5a`，ERTS `17.1.3`，2026-12-09 发布）的 `erts/emulator/beam/`、`erts/emulator/beam/jit/`、`erts/emulator/internal_doc/`、`erts/preloaded/src/`、`erts/epmd/src/` 与 `lib/{compiler,stdlib,kernel,mnesia,runtime_tools,observer}/src/` 真实文件路径、结构体字段和常量。
 - **演进**：从 JAM 与经典解释器到 SMP、Dirty Scheduler、BeamAsm x86-64/ARM64 JIT 与 OTP 24–29.2 的替换史，结合 66 起公开工程事故与 CVE/Issue 复盘标出真实边界。
 
@@ -20,12 +20,12 @@ Erlang 走过四十年，支撑其从电信交换机走到即时通讯、物联�
 - Fred Hebert《Erlang in Anger》（生产级故障模式、背压与在线诊断实战）
 - Erlang/OTP 官方 ERTS Internal Docs 与 System Documentation（<https://www.erlang.org/doc/>）
 
-全书规模：22 篇正文 + 1 篇总览索引、199 张手绘 SVG（每篇 9 张 + 本篇总览 1 张）、66 起公开事故、22 份纯标准库可复算 Python 算例脚本、656 条一手引用。全书已按篇完成独立事实核查与 53 项源码回填。
+全书规模：22 篇正文 + 1 篇总览索引、199 张手绘 SVG（每篇 9 张 + 本篇总览 1 张）、66 起公开事故、656 条一手引用，另在仓库 `probes/` 提供 6 条单命令机制探针。全书已按篇完成独立事实核查与 53 项源码回填。
 
 ## 阅读路线（三种入口）
 
 1. **想搞清 BEAM 进程为什么轻、代码怎么跑、调度和抢占为什么能保住尾延迟**：按顺序读 [ERL-01](./01-eterm-tagging-box-atoms.md) → [ERL-02](./02-binaries-subbin-refc-bitstrings.md) → [ERL-04](./04-process-pcb-heap-stack-mailbox.md) → [ERL-05](./05-signals-mailbox-priority-receive.md) → [ERL-07](./07-beam-isa-loader-registers.md) → [ERL-08](./08-beamasm-jit-x86-arm64.md) → [ERL-09](./09-scheduler-reductions-preemption.md)。
-2. **线上遇到 RSS 暴涨、Refc Binary 泄漏、NIF 堵调度器、ETS 争用或 `persistent_term` 抖动**：读 [ERL-02](./02-binaries-subbin-refc-bitstrings.md) → [ERL-10](./10-dirty-schedulers-nifs-ports.md) → [ERL-11](./11-timers-bif-trapping-sys-io.md) → [ERL-12](./12-per-process-gc-generational-mso.md) → [ERL-13](./13-erts-alloc-carriers-fragmentation.md) → [ERL-14](./14-ets-concurrency-tables-decentralized.md) → [ERL-15](./15-persistent-term-atomics-literals.md)。
+2. **线上遇到 RSS 激增、Refc Binary 泄漏、NIF 堵调度器、ETS 争用或 `persistent_term` 抖动**：读 [ERL-02](./02-binaries-subbin-refc-bitstrings.md) → [ERL-10](./10-dirty-schedulers-nifs-ports.md) → [ERL-11](./11-timers-bif-trapping-sys-io.md) → [ERL-12](./12-per-process-gc-generational-mso.md) → [ERL-13](./13-erts-alloc-carriers-fragmentation.md) → [ERL-14](./14-ets-concurrency-tables-decentralized.md) → [ERL-15](./15-persistent-term-atomics-literals.md)。
 3. **设计高可用 OTP 服务、排查 `gen_server` 雪崩、热更强杀、跨节点分区脑裂与线上诊断**：读 [ERL-16](./16-links-monitors-exit-signals.md) → [ERL-17](./17-gen-server-statem-backpressure.md) → [ERL-18](./18-supervision-trees-let-it-crash.md) → [ERL-19](./19-code-loading-hot-upgrade-purge.md) → [ERL-20](./20-distribution-protocol-epmd-net-tick.md) → [ERL-21](./21-mnesia-pg-global-consistency.md) → [ERL-22](./22-tracing-recon-crash-dumps-observer.md)。
 
 ## 6 大阶段 22 篇目

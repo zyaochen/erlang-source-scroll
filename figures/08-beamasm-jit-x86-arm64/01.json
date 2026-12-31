@@ -17,7 +17,7 @@
     {
       "era": "OTP R8–23",
       "title": "HiPE 原生编译器",
-      "problem": "纯顺序计算与数值循环受困于解释器分派天花板",
+      "problem": "纯顺序计算与数值循环受困于解释器分派瓶颈",
       "breakthrough": "Erlang 自举原生编译，顺序算例可提速数倍",
       "new_pain": "解释/原生跨界切换贵、构建慢，大业务收益有限",
       "tone": "amber"
